@@ -124,10 +124,23 @@ async function route(r,{DB,PHOTOS},ctx){
  const size=Number(r.headers.get('Content-Length'))
  ok(r.headers.get('Content-Type')==='image/webp'&&size>=30&&size<=500000,'Use WebP de até 500 KB.',413)
  const data=await r.arrayBuffer(),v=new DataView(data),tag=i=>String.fromCharCode(...new Uint8Array(data,i,4))
- ok(size===data.byteLength&&tag(0)==='RIFF'&&v.getUint32(4,true)===size-8&&tag(8)==='WEBP'&&tag(12)==='VP8 '&&v.getUint32(16,true)+20<=size&&v.getUint32(16,true)+21>=size&&v.getUint32(23)>>>8===0x9d012a&&[26,28].every(i=>v.getUint16(i,true)>0&&v.getUint16(i,true)<=1600),'WebP inválido.')
+ ok(size===data.byteLength&&tag(0)==='RIFF'&&v.getUint32(4,true)===size-8&&tag(8)==='WEBP','WebP inválido.')
+ // Keep just the opaque lossy frame, dropping color profiles and other metadata.
+ let offset=12
+ while(offset+8<size&&['VP8X','ICCP'].includes(tag(offset))){
+ const length=v.getUint32(offset+4,true)
+ offset+=8+length+(length%2)
+ }
+ ok(offset+18<=size&&tag(offset)==='VP8 ','Use uma foto WebP sem animação.')
+ const frame=v.getUint32(offset+4,true)
+ ok(frame>=10&&frame+frame%2+offset+8===size&&v.getUint32(offset+11)>>>8===0x9d012a&&[14,16].every(i=>v.getUint16(offset+i,true)>0&&v.getUint16(offset+i,true)<=1600),'WebP inválido.')
+ const clean=data.slice(offset-12)
+ const bytes=new Uint8Array(clean)
+ bytes.set(enc.encode('RIFF'),0);bytes.set(enc.encode('WEBP'),8)
+ new DataView(clean).setUint32(4,clean.byteLength-8,true)
  const id=uuid()
- if(PHOTOS)await PHOTOS.put(id,data,{httpMetadata:{contentType:'image/webp'}})
- else await sql('INSERT INTO photos VALUES(?,?)',id,data).run()
+ if(PHOTOS)await PHOTOS.put(id,clean,{httpMetadata:{contentType:'image/webp'}})
+ else await sql('INSERT INTO photos VALUES(?,?)',id,clean).run()
  return json({id})
  }
  const b=await read()
