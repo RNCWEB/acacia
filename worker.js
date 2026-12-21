@@ -387,7 +387,9 @@ async function route(r, { DB, PHOTOS }, ctx) {
       ok(offset + 18 <= size && tag(offset) === "VP8 ", "Use uma foto WebP sem animação.");
       const frame = v.getUint32(offset + 4, true);
       ok(frame >= 10 && frame + (frame % 2) + offset + 8 === size &&
-        v.getUint32(offset + 11) >>> 8 === 0x9d012a &&
+        new Uint8Array(data)[offset + 11] === 0x9d &&
+        new Uint8Array(data)[offset + 12] === 0x01 &&
+        new Uint8Array(data)[offset + 13] === 0x2a &&
         [14, 16].every(i => v.getUint16(offset + i, true) > 0 &&
           v.getUint16(offset + i, true) <= 1600), "WebP inválido.");
       clean = data.slice(offset - 12);
