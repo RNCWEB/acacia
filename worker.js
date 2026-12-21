@@ -1,0 +1,178 @@
+const enc=new TextEncoder(), uuid=()=>crypto.randomUUID()
+const ok=(condition,message='Confira os dados informados.',status=400)=>{if(!condition)throw Response.json({error:message},{status})}
+const str=(value,max=100,required=false)=>{
+ ok(typeof value==='string'&&value.length<=max&&!/[\x00-\x08\x0b-\x1f\x7f]/.test(value))
+ if(required)ok(value.trim().length)
+ return value.trim()
+}
+const phone=v=>{const n=str(v,20).replace(/[ ()+-]/g,'');ok(!n||/^[1-9]\d(?:9\d{8}|[2-5]\d{7})$/.test(n),'Use DDD e número brasileiro, sem +55.');return n}
+const hex=a=>Array.from(new Uint8Array(a),x=>x.toString(16).padStart(2,'0')).join('')
+const digest=async s=>hex(await crypto.subtle.digest('SHA-256',enc.encode(s)))
+async function hash(password,salt){
+ ok(typeof password==='string'&&password.length<=128)
+ const key=await crypto.subtle.importKey('raw',enc.encode(password),'PBKDF2',false,['deriveBits'])
+ return hex(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',iterations:100000,salt:enc.encode(salt)},key,256))
+}
+const json=Response.json.bind(Response)
+const cookie=(v,seconds)=>json({ok:true},{headers:{'Set-Cookie':'__Host-acacia='+v+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='+seconds}})
+const date=t=>new Date(t-10800000).toISOString().slice(0,10)
+const types={js:'text/javascript',html:'text/html',css:'text/css'}
+async function route(r,{DB,PHOTOS},ctx){
+ const url=new URL(r.url),p=url.pathname,now=Date.now(),post=r.method==='POST'
+ const sql=(q,...a)=>DB.prepare(q).bind(...a)
+ const all=async(q,...a)=>(await sql(q,...a).all()).results
+ const key=await digest((r.headers.get('Cookie')||'').match(/(?:^|; )__Host-acacia=([^;]+)/)?.[1]||'')
+ const logged=()=>sql('SELECT 1 FROM sessions WHERE token=? AND expires>?',key,now).first()
+ if(r.method==='GET'){
+ const file=p==='/'?'/index.html':['/admin','/admin/'].includes(p)?'/admin.html':p
+ if(Object.hasOwn(assets,file)) return new Response(assets[file],{headers:{'Content-Type':types[file.split('.').pop()]+'; charset=utf-8'}})
+ if(/^\/img\/[a-f0-9-]{36}$/.test(p)){
+ const id=p.slice(5)
+ const body=(await PHOTOS?.get(id))?.body||await sql('SELECT data FROM photos WHERE id=?',id).first('data')
+ ok(body,'Foto ausente',404)
+ return new Response(Array.isArray(body)?new Uint8Array(body):body,{headers:{'Content-Type':'image/webp','Cache-Control':'public,max-age=31536000,immutable'}})
+ }
+ if(p==='/api/catalog')return json(await catalog(false))
+ } else {
+ ok(post&&r.headers.get('Origin')===url.origin&&r.headers.get('X-Acacia')==='1','Requisição recusada',403)
+ }
+ async function catalog(admin){
+ const [categories,sectors,products,settings]=(await DB.batch([
+ sql('SELECT * FROM categories ORDER BY pos,name'),
+ sql('SELECT '+(admin?'*':"id,name,description,hours,active,message,alternative,CASE WHEN active THEN phone ELSE '' END AS phone")+' FROM sectors ORDER BY pos,name'),
+ sql('SELECT * FROM products '+(admin?'':'WHERE visible=1')+' ORDER BY featured DESC,name'),
+ sql('SELECT '+(admin?'*':'alternative')+' FROM settings')])).map(x=>x.results)
+ return {categories,sectors,products:products.map(x=>({...x,images:JSON.parse(x.images)})),settings:settings[0],storage:PHOTOS?'R2':'D1'}
+ }
+ async function limit(scope,max,seconds,global=false){
+ const k=scope+(global?'':await digest(date(now)+r.headers.get('CF-Connecting-IP')))
+ const row=await sql('INSERT INTO limits VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET n=CASE WHEN until<=? THEN 1 ELSE n+1 END,until=CASE WHEN until<=? THEN excluded.until ELSE until END RETURNING n',k,now+seconds*1000,now,now).first()
+ ok(row.n<=max,'Muitas tentativas. Aguarde e tente novamente.',429)
+ return k
+ }
+ async function read(){
+ ok(r.headers.get('Content-Type')==='application/json'&&Number(r.headers.get('Content-Length')||Infinity)<=16384,'Formato ou tamanho inválido',413)
+ const data=await r.json().catch(()=>null)
+ ok(data&&typeof data==='object'&&!Array.isArray(data));return data
+ }
+ if(post&&p==='/api/event'){
+ if(/bot|crawler|spider|headless|preview/i.test(r.headers.get('User-Agent')||'')||await logged())return json({})
+ await limit('event',90,60)
+ const {kind,item,sid}=await read()
+ ok(['view','product','category','add','contact','order','source'].includes(kind)&&/^[a-f0-9-]{36}$/.test(sid)&&/^[a-zA-Z0-9-]{1,40}$/.test(item))
+ if(['product','add','category','contact','order'].includes(kind)){
+ const table=kind==='category'?'categories':['contact','order'].includes(kind)?'sectors':'products'
+ ok(await sql('SELECT 1 FROM '+table+' WHERE id=?',item).first())
+ }else ok((kind==='source'?['Instagram','WhatsApp','Google','Anuncio','Outro','Direto']:['loja','cart','produto']).includes(item))
+ await sql('INSERT OR IGNORE INTO events VALUES(?,?,?,?,?)',date(now),sid,kind,item,Math.floor(now/(kind==='order'?60000:5000))).run()
+ if(Math.random()<.01)ctx.waitUntil(DB.batch([sql('DELETE FROM events WHERE day<?',date(now-100*86400000)),sql('DELETE FROM limits WHERE until<?',now),sql('DELETE FROM sessions WHERE expires<?',now)]))
+ return json({})
+ }
+ if(post&&p==='/api/quote'){
+ await limit('quote',30,60)
+ const {lines,sector}=await read()
+ ok(Array.isArray(lines)&&lines.length&&lines.length<=80&&typeof sector==='string')
+ const s=await sql('SELECT phone,active,name,message FROM sectors WHERE id=?',sector).first()
+ ok(s?.active&&s.phone,'Setor indisponível ou sem WhatsApp.',409)
+ const ids=lines.map(x=>x?.id)
+ ok(ids.every(x=>typeof x==='string')&&new Set(ids).size===lines.length)
+ const rows=await all('SELECT * FROM products WHERE visible=1 AND sector=? AND id IN ('+ids.map(()=>'?').join()+')',sector,...ids)
+ let total=0
+ const items=lines.map(({id,qty,price,status})=>{
+ const x=rows.find(v=>v.id===id)
+ ok(x&&x.status!=='Esgotado'&&x.status===status&&(x.promo??x.price)===price,'O catálogo mudou. Confira os itens e preços novamente.',409)
+ ok(Number.isInteger(qty)&&qty>0&&qty<=99)
+ total+=qty*price
+ return {name:x.name,qty,price,status}
+ })
+ return json({items,total,...s})
+ }
+ if(post&&['/api/login','/api/password'].includes(p)){
+ const change=p==='/api/password'
+ if(change)ok(await logged(),'Entre novamente.',401)
+ await limit('auth',12,900)
+ const b=await read()
+ const attempt=await limit('fail',3,900,true)
+ const a=await sql('SELECT * FROM admin').first()
+ ok(a&&crypto.subtle.timingSafeEqual(enc.encode(a.hash),enc.encode(await hash(b.password,a.salt))),'Senha incorreta.',401)
+ await sql('DELETE FROM limits WHERE key=?',attempt).run()
+ if(change){
+ const n=b.next
+ ok(typeof n==='string'&&n.length>=12&&n!==b.password&&[/\p{Lu}/gu,/\p{Ll}/gu,/\d/g,/[^\p{L}\p{N}\s]/gu].every(re=>n.match(re)?.length>=2),'Confira as regras e escolha uma senha diferente.')
+ const salt=uuid()
+ const [updated]=await DB.batch([sql('UPDATE admin SET hash=?,salt=? WHERE hash=?',await hash(n,salt),salt,a.hash),sql('DELETE FROM sessions')])
+ ok(updated.meta.changes,'Entre novamente.',401)
+ return cookie('',0)
+ }
+ const token=uuid()+uuid()
+ const result=await sql('INSERT INTO sessions SELECT ?,? FROM admin WHERE hash=?',await digest(token),now+28800000,a.hash).run()
+ ok(result.meta.changes,'Entre novamente.',401)
+ return cookie(token,28800)
+ }
+ ok(await logged(),'Entre novamente.',401)
+ if(!post&&p==='/api/admin')return json(await catalog(true))
+ if(!post&&p==='/api/stats'){
+ const range=['from','to'].map(k=>url.searchParams.get(k))
+ ok(range.every(x=>/^\d{4}-\d\d-\d\d$/.test(x))&&range[0]<=range[1]&&Date.parse(range[1])-Date.parse(range[0])<=99*86400000)
+ const filter=' FROM events WHERE day BETWEEN ? AND ?'
+ return json({counts:await all('SELECT kind,item,count(*) n'+filter+' GROUP BY kind,item ORDER BY n DESC',...range),...await sql("SELECT count(distinct sid) sessions,count(distinct CASE WHEN kind='contact' THEN sid END) contacts"+filter,...range).first()})
+ }
+ ok(post,'Não encontrado',404)
+ if(p==='/api/logout'){await sql('DELETE FROM sessions WHERE token=?',key).run();return cookie('',0)}
+ await limit('edit',100,60)
+ if(p==='/api/upload'){
+ const size=Number(r.headers.get('Content-Length'))
+ ok(r.headers.get('Content-Type')==='image/webp'&&size>=30&&size<=500000,'Use WebP de até 500 KB.',413)
+ const data=await r.arrayBuffer(),v=new DataView(data),tag=i=>String.fromCharCode(...new Uint8Array(data,i,4))
+ ok(size===data.byteLength&&tag(0)==='RIFF'&&v.getUint32(4,true)===size-8&&tag(8)==='WEBP'&&tag(12)==='VP8 '&&v.getUint32(16,true)+20<=size&&v.getUint32(16,true)+21>=size&&v.getUint32(23)>>>8===0x9d012a&&[26,28].every(i=>v.getUint16(i,true)>0&&v.getUint16(i,true)<=1600),'WebP inválido.')
+ const id=uuid()
+ if(PHOTOS)await PHOTOS.put(id,data,{httpMetadata:{contentType:'image/webp'}})
+ else await sql('INSERT INTO photos VALUES(?,?)',id,data).run()
+ return json({id})
+ }
+ const b=await read()
+ if(p==='/api/settings'){
+ await sql('UPDATE settings SET greeting=?,alternative=?',str(b.greeting,700,true),phone(b.alternative)).run();return json({})
+ }
+ const table=b.table
+ ok(['categories','products','sectors'].includes(table))
+ const id=b.id?str(b.id,40,true):uuid()
+ if(p==='/api/delete'){
+ await sql('DELETE FROM '+table+' WHERE id=?',id).run();return json({})
+ }
+ if(p==='/api/sort'){
+ ok(table!=='products'&&[1,-1].includes(b.dir))
+ const ids=(await all('SELECT id FROM '+table+' ORDER BY pos,name')).map(x=>x.id)
+ const i=ids.indexOf(id),j=i+b.dir
+ ok(i>=0&&ids[j])
+ ;[ids[i],ids[j]]=[ids[j],ids[i]]
+ await DB.batch(ids.map((x,k)=>sql('UPDATE '+table+' SET pos=? WHERE id=?',k,x)));return json({})
+ }
+ ok(p==='/api/save','Não encontrado',404)
+ const fields={name:str(b.name,90,true)}
+ if(table!=='products'&&!b.id)fields.pos=await sql('SELECT coalesce(max(pos),-1)+1 AS n FROM '+table).first('n')
+ if(table==='sectors')Object.assign(fields,{phone:phone(b.phone),owner:str(b.owner),hours:str(b.hours,180),active:+!!b.active,message:str(b.message,400),description:str(b.description,500),alternative:phone(b.alternative)})
+ if(table==='products'){
+ ok(Number.isSafeInteger(b.price)&&b.price>=0&&b.price<=99999999&&(b.promo===null||Number.isSafeInteger(b.promo)&&b.promo>=0&&b.promo<b.price),'Confira o preço e a promoção.')
+ ok(['Disponível','Esgotado','Sob encomenda'].includes(b.status)&&Array.isArray(b.images)&&b.images.length<=6&&b.images.every(x=>typeof x==='string'&&/^[a-f0-9-]{36}$/.test(x)))
+ Object.assign(fields,{price:b.price,promo:b.promo,status:b.status,images:JSON.stringify(b.images),category:str(b.category,40,true),sector:str(b.sector,40,true),description:str(b.description,500),visible:+!!b.visible,featured:+!!b.featured,emoji:str(b.emoji,12)})
+ }
+ const keys=Object.keys(fields)
+ const result=b.id?await sql('UPDATE '+table+' SET '+keys.map(k=>k+'=?').join()+' WHERE id=?',...Object.values(fields),id).run():await sql('INSERT INTO '+table+' (id,'+keys.join()+') VALUES (?,'+keys.map(()=>'?').join()+')',id,...Object.values(fields)).run()
+ ok(result.meta.changes,'Registro não encontrado.',404)
+ return json({id})
+}
+export default {async fetch(r,env,ctx){
+ let out
+ try{out=await route(r,env,ctx)}catch(e){
+ out=e instanceof Response?e:/constraint/i.test(e.message)?json({error:'Nome repetido ou vínculo com produtos. Confira o cadastro.'},{status:409}):json({error:'Falha no servidor. Tente novamente.'},{status:500})
+ }
+ const h=out.headers
+ if(!h.has('Cache-Control'))h.set('Cache-Control','no-store')
+ h.set('Content-Security-Policy',"default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' blob:; connect-src 'self'")
+ h.set('X-Content-Type-Options','nosniff')
+ h.set('Referrer-Policy','no-referrer')
+ h.set('Permissions-Policy','camera=(), microphone=(), geolocation=()')
+ h.set('Strict-Transport-Security','max-age=31536000')
+ return out
+}}
