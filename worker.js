@@ -114,9 +114,11 @@ async function route(r, { DB, PHOTOS }, ctx) {
         (await PHOTOS?.get(id))?.body ||
         (await sql("SELECT data FROM photos WHERE id=?", id).raw())[0]?.[0];
       ok(body, "Foto ausente", 404);
-      return new Response(Array.isArray(body) ? new Uint8Array(body) : body, {
+      const bytes = Array.isArray(body) ? new Uint8Array(body) : new Uint8Array(await new Response(body).arrayBuffer());
+      const mime = bytes[0] === 0xff && bytes[1] === 0xd8 ? "image/jpeg" : "image/webp";
+      return new Response(bytes, {
         headers: {
-          "Content-Type": "image/webp",
+          "Content-Type": mime,
           "Cache-Control": "public,max-age=31536000,immutable",
         },
       });
@@ -366,54 +368,56 @@ async function route(r, { DB, PHOTOS }, ctx) {
   await limit("edit", 100, 60);
   if (p === "/api/upload") {
     const size = Number(r.headers.get("Content-Length"));
-    ok(
-      r.headers.get("Content-Type") === "image/webp" &&
-        size >= 30 &&
-        size <= 500000,
-      "Use WebP de até 500 KB.",
-      413,
-    );
+    const type = r.headers.get("Content-Type");
+    ok(["image/webp", "image/jpeg"].includes(type) && size >= 30 && size <= 500000,
+      "Use JPEG ou WebP de até 500 KB.", 413);
     const data = await r.arrayBuffer(),
       v = new DataView(data),
       tag = (i) => String.fromCharCode(...new Uint8Array(data, i, 4));
-    ok(
-      size === data.byteLength &&
-        tag(0) === "RIFF" &&
-        v.getUint32(4, true) === size - 8 &&
-        tag(8) === "WEBP",
-      "WebP inválido.",
-    );
-    // Keep just the opaque lossy frame, dropping color profiles and other metadata.
-    let offset = 12;
-    while (offset + 8 < size && ["VP8X", "ICCP"].includes(tag(offset))) {
-      const length = v.getUint32(offset + 4, true);
-      offset += 8 + length + (length % 2);
-    }
-    ok(
-      offset + 18 <= size && tag(offset) === "VP8 ",
-      "Use uma foto WebP sem animação.",
-    );
-    const frame = v.getUint32(offset + 4, true);
-    ok(
-      frame >= 10 &&
-        frame + (frame % 2) + offset + 8 === size &&
+    ok(size === data.byteLength, "Tamanho de foto inválido.");
+    let clean = data;
+    if (type === "image/webp") {
+      ok(tag(0) === "RIFF" && v.getUint32(4, true) === size - 8 && tag(8) === "WEBP",
+        "WebP inválido.");
+      let offset = 12;
+      while (offset + 8 < size && ["VP8X", "ICCP"].includes(tag(offset))) {
+        const length = v.getUint32(offset + 4, true);
+        offset += 8 + length + (length % 2);
+      }
+      ok(offset + 18 <= size && tag(offset) === "VP8 ", "Use uma foto WebP sem animação.");
+      const frame = v.getUint32(offset + 4, true);
+      ok(frame >= 10 && frame + (frame % 2) + offset + 8 === size &&
         v.getUint32(offset + 11) >>> 8 === 0x9d012a &&
-        [14, 16].every(
-          (i) =>
-            v.getUint16(offset + i, true) > 0 &&
-            v.getUint16(offset + i, true) <= 1600,
-        ),
-      "WebP inválido.",
-    );
-    const clean = data.slice(offset - 12);
-    const bytes = new Uint8Array(clean);
-    bytes.set(enc.encode("RIFF"), 0);
-    bytes.set(enc.encode("WEBP"), 8);
-    new DataView(clean).setUint32(4, clean.byteLength - 8, true);
+        [14, 16].every(i => v.getUint16(offset + i, true) > 0 &&
+          v.getUint16(offset + i, true) <= 1600), "WebP inválido.");
+      clean = data.slice(offset - 12);
+      const bytes = new Uint8Array(clean);
+      bytes.set(enc.encode("RIFF"), 0);
+      bytes.set(enc.encode("WEBP"), 8);
+      new DataView(clean).setUint32(4, clean.byteLength - 8, true);
+    } else {
+      const bytes = new Uint8Array(data);
+      ok(bytes[0] === 0xff && bytes[1] === 0xd8 &&
+        bytes[size - 2] === 0xff && bytes[size - 1] === 0xd9, "JPEG inválido.");
+      let pos = 2, dimensionsValid = false;
+      while (pos + 4 < size && bytes[pos] === 0xff) {
+        const marker = bytes[pos + 1];
+        if (marker === 0xda) break;
+        const length = v.getUint16(pos + 2, false);
+        ok(length >= 2 && pos + 2 + length <= size, "JPEG inválido.");
+        if ([0xc0, 0xc1, 0xc2].includes(marker)) {
+          const height = v.getUint16(pos + 5, false);
+          const width = v.getUint16(pos + 7, false);
+          dimensionsValid = width > 0 && height > 0 && width <= 1600 && height <= 1600;
+        }
+        pos += 2 + length;
+      }
+      ok(dimensionsValid, "Dimensões JPEG inválidas.");
+    }
     const id = uuid();
     if (PHOTOS)
       await PHOTOS.put(id, clean, {
-        httpMetadata: { contentType: "image/webp" },
+        httpMetadata: { contentType: type },
       });
     else await sql("INSERT INTO photos VALUES(?,?)", id, clean).run();
     return json({ id });
