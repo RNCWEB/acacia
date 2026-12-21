@@ -401,7 +401,7 @@ async function photo(file) {
   c.getContext("2d", { alpha: false }).drawImage(bitmap, 0, 0, c.width, c.height);
   bitmap.close?.();
   // Safari may silently export PNG when WebP is requested.
-  for (const format of ["image/webp", "image/jpeg"]) {
+  for (const format of ["image/jpeg", "image/webp"]) {
     for (const quality of [0.84, 0.65, 0.45, 0.3]) {
       const blob = await new Promise((resolve) => c.toBlob(resolve, format, quality));
       if (blob?.type === format && blob.size <= 500000)
