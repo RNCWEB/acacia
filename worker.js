@@ -16,7 +16,7 @@ async function hash(password,salt){
 const json=Response.json.bind(Response)
 const cookie=(v,seconds)=>json({ok:true},{headers:{'Set-Cookie':'__Host-acacia='+v+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='+seconds}})
 const date=t=>new Date(t-10800000).toISOString().slice(0,10)
-const types={js:'text/javascript',html:'text/html',css:'text/css'}
+const types={js:'text/javascript',html:'text/html',css:'text/css',svg:'image/svg+xml'}
 async function route(r,{DB,PHOTOS},ctx){
  const url=new URL(r.url),p=url.pathname,now=Date.now(),post=r.method==='POST'
  const sql=(q,...a)=>DB.prepare(q).bind(...a)
