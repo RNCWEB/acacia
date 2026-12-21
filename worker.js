@@ -52,6 +52,14 @@ async function hash(password, salt) {
     ),
   );
 }
+function constantTimeEqual(a, b) {
+  if (typeof a !== "string" || typeof b !== "string") return false;
+  const x = enc.encode(a), y = enc.encode(b);
+  let difference = x.length ^ y.length;
+  for (let i = 0; i < Math.max(x.length, y.length); i++)
+    difference |= (x[i] || 0) ^ (y[i] || 0);
+  return difference === 0;
+}
 const json = Response.json.bind(Response);
 const cookie = (v, seconds) =>
   json(
@@ -283,18 +291,15 @@ async function route(r, { DB, PHOTOS }, ctx) {
     if (change) ok(await logged(), "Entre novamente.", 401);
     await limit("auth", 12, 900);
     const b = await read();
-    const attempt = await limit("fail", 3, 900, true);
+    const failures = await sql("SELECT n,until FROM limits WHERE key=?", "fail").first();
+    ok(!failures || failures.until <= now || failures.n < 3, "Muitas tentativas. Aguarde e tente novamente.", 429);
     const a = await sql("SELECT * FROM admin").first();
-    ok(
-      a &&
-        crypto.subtle.timingSafeEqual(
-          enc.encode(a.hash),
-          enc.encode(await hash(b.password, a.salt)),
-        ),
-      "Senha incorreta.",
-      401,
-    );
-    await sql("DELETE FROM limits WHERE key=?", attempt).run();
+    const valid = a && constantTimeEqual(a.hash, await hash(b.password, a.salt));
+    if (!valid) {
+      await limit("fail", 3, 900, true);
+      ok(false, "Senha incorreta.", 401);
+    }
+    await sql("DELETE FROM limits WHERE key=?", "fail").run();
     if (change) {
       const n = b.next;
       ok(
