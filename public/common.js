@@ -25,7 +25,7 @@ export async function api(path, data) {
       : {
           method: "POST",
           headers: {
-            "Content-Type": photo ? "image/webp" : "application/json",
+            "Content-Type": photo ? data.type : "application/json",
             "X-Acacia": "1",
           },
           body: photo ? data : JSON.stringify(data),
