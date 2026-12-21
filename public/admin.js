@@ -383,28 +383,33 @@ async function photo(file) {
     file.size > 12000000
   )
     throw Error("Use JPEG, PNG ou WebP de até 12 MB.");
-  const bitmap = await createImageBitmap(file);
+  const bitmap = await new Promise((resolve, reject) => {
+    if (typeof createImageBitmap === "function") {
+      createImageBitmap(file).then(resolve, reject);
+    } else {
+      const img = new Image();
+      const url = URL.createObjectURL(file);
+      img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(Error("Não foi possível abrir a foto.")); };
+      img.src = url;
+    }
+  });
   const c = document.createElement("canvas"),
     factor = Math.min(1, 1440 / Math.max(bitmap.width, bitmap.height));
   c.width = Math.max(1, Math.round(bitmap.width * factor));
   c.height = Math.max(1, Math.round(bitmap.height * factor));
-  c.getContext("2d", { alpha: false }).drawImage(
-    bitmap,
-    0,
-    0,
-    c.width,
-    c.height,
-  );
-  bitmap.close();
-  for (const quality of [0.84, 0.65, 0.45]) {
-    const blob = await new Promise((resolve) =>
-      c.toBlob(resolve, "image/webp", quality),
-    );
-    if (blob?.type !== "image/webp")
-      throw Error("Use um navegador com exportação WebP, como Chrome.");
-    if (blob.size <= 500000) return (await api("upload", blob)).id;
+  c.getContext("2d", { alpha: false }).drawImage(bitmap, 0, 0, c.width, c.height);
+  bitmap.close?.();
+  // Safari may silently export PNG when WebP is requested.
+  for (const format of ["image/webp", "image/jpeg"]) {
+    for (const quality of [0.84, 0.65, 0.45, 0.3]) {
+      const blob = await new Promise((resolve) => c.toBlob(resolve, format, quality));
+      if (blob?.type === format && blob.size <= 500000)
+        return (await api("upload", blob)).id;
+      if (blob?.type !== format) break;
+    }
   }
-  throw Error("Escolha uma imagem menor.");
+  throw Error("Não foi possível reduzir a foto para 500 KB. Escolha uma imagem menor.");
 }
 $("edit").onsubmit = async (e) => {
   e.preventDefault();
