@@ -1,1 +1,16 @@
-{"name":"acacia","private":true,"type":"module","author":"RNCWEB","scripts":{"build":"node scripts/build.js","test":"npm run build && node tests/integration.js","dev":"npm run build && node scripts/dev.js"},"devDependencies":{"miniflare":"4.20260401.0","playwright":"1.66.1","prettier":"3.10.3"}}
+{
+  "name": "acacia",
+  "private": true,
+  "type": "module",
+  "author": "RNCWEB",
+  "scripts": {
+    "build": "node scripts/build.js",
+    "test": "npm run build && node tests/integration.js",
+    "dev": "npm run build && node scripts/dev.js"
+  },
+  "devDependencies": {
+    "miniflare": "4.20260401.0",
+    "playwright": "1.66.1",
+    "prettier": "3.10.3"
+  }
+}

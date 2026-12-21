@@ -1,15 +1,143 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Acácia | Floricultura</title><meta name="theme-color" content="#f7f4ee"><meta name="description" content="Escolha flores, arranjos, plantas e presentes da Acácia Floricultura. Combine entrega ou retirada pelo WhatsApp."><meta name="author" content="RNCWEB"><link rel="stylesheet" href="/base.css"><script type="module" src="/shop.js"></script></head><body>
-<header><div class="bar"><a href="/" class="logo">Acácia <span class="sub">floricultura</span></a><nav class="nav"><a href="#catalogo">Catálogo</a><a href="#setores">Atendimento</a><a class="btn" href="#cart">Carrinho (<span id="cartCount">0</span>)</a></nav></div></header><main id="shop"><section class="hero"><div class="wrap"><div class="eyebrow">Flores, presentes e carinho</div><h1>Um presente especial começa aqui.</h1><p class="lead">Conheça nossos arranjos, plantas e presentes. Escolha o que você procura e fale diretamente com a pessoa responsável pelo atendimento.</p><a class="btn" href="#catalogo">Explorar catálogo →</a></div></section>
-<section id="catalogo" class="section wrap"><div class="eyebrow">Nossa seleção</div><h2>Catálogo</h2>
-<form id="filters"><div class="categories" id="categories"></div>
-<label>Buscar produtos<input id="search" type="search" placeholder="Nome, descrição ou categoria"></label>
-<details><summary>Filtrar por preço e disponibilidade</summary><div class="filters"><label>De (R$)<input type="number" id="min" min="0" step=".01"></label><label>Até (R$)<input type="number" id="max" min="0" step=".01"></label><label>Disponibilidade<select id="stock"><option value="">Todas</option></select></label><label><input type="checkbox" id="promo"> Promoções</label><label><input type="checkbox" id="star"> Destaques</label></div></details>
-</form><p id="count" role="status">Carregando catálogo…</p><div id="products" class="grid"></div><button class="btn light" hidden id="more">Ver mais produtos</button></section>
-<section id="setores" class="section wrap"><div class="eyebrow">Atendimento por setor</div><h2>Como podemos ajudar?</h2><div class="grid" id="contacts"></div></section></main>
-<main id="cart" hidden class="admin"><a href="#catalogo">← Continuar comprando</a><h1>Meu carrinho</h1><div id="lines"></div>
-<form id="checkout" class="panel"><h2>Detalhes do pedido</h2><div class="formgrid">
-<label>Seu nome<input name="name" autocomplete="name" maxlength="80" required pattern=".*\S.*"></label><label>Como receber<select name="mode" id="mode"><option>Retirada</option><option>Entrega</option></select></label><label hidden id="delivery">Endereço completo<input name="address" id="address" autocomplete="street-address" maxlength="220" pattern=".*\S.*"></label><label>Data desejada<input name="date" id="date" type="date" required></label>
-<label>Observações<textarea name="notes" maxlength="350"></textarea></label><label>Cartão de presente<textarea name="card" maxlength="350"></textarea></label></div>
-<p>Abra uma conversa por setor. Confira os dados e envie a mensagem no WhatsApp. Aguarde a confirmação de disponibilidade, frete e prazo. Os detalhes acima seguem em cada mensagem.</p><div id="send"></div></form></main>
-<dialog id="detail"><form method="dialog"><button class="btn light">Fechar</button></form><div id="item"></div></dialog>
-<div id="toast" role="status"></div><footer class="foot"><div class="wrap">Acácia Floricultura · RNCWEB</div></footer></body></html>
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Acácia | Floricultura</title>
+    <meta name="theme-color" content="#f7f4ee" />
+    <meta
+      name="description"
+      content="Escolha flores, arranjos, plantas e presentes da Acácia Floricultura. Combine entrega ou retirada pelo WhatsApp."
+    />
+    <meta name="author" content="RNCWEB" />
+    <link rel="stylesheet" href="/base.css" />
+    <script type="module" src="/shop.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="bar">
+        <a href="/" class="logo"
+          >Acácia <span class="sub">floricultura</span></a
+        >
+        <nav class="nav">
+          <a href="#catalogo">Catálogo</a><a href="#setores">Atendimento</a
+          ><a class="btn" href="#cart"
+            >Carrinho (<span id="cartCount">0</span>)</a
+          >
+        </nav>
+      </div>
+    </header>
+    <main id="shop">
+      <section class="hero">
+        <div class="wrap">
+          <div class="eyebrow">Flores, presentes e carinho</div>
+          <h1>Um presente especial começa aqui.</h1>
+          <p class="lead">
+            Conheça nossos arranjos, plantas e presentes. Escolha o que você
+            procura e fale diretamente com a pessoa responsável pelo
+            atendimento.
+          </p>
+          <a class="btn" href="#catalogo">Explorar catálogo →</a>
+        </div>
+      </section>
+      <section id="catalogo" class="section wrap">
+        <div class="eyebrow">Nossa seleção</div>
+        <h2>Catálogo</h2>
+        <form id="filters">
+          <div class="categories" id="categories"></div>
+          <label
+            >Buscar produtos<input
+              id="search"
+              type="search"
+              placeholder="Nome, descrição ou categoria"
+          /></label>
+          <details>
+            <summary>Filtrar por preço e disponibilidade</summary>
+            <div class="filters">
+              <label
+                >De (R$)<input
+                  type="number"
+                  id="min"
+                  min="0"
+                  step=".01" /></label
+              ><label
+                >Até (R$)<input
+                  type="number"
+                  id="max"
+                  min="0"
+                  step=".01" /></label
+              ><label
+                >Disponibilidade<select id="stock">
+                  <option value="">Todas</option>
+                </select></label
+              ><label><input type="checkbox" id="promo" /> Promoções</label
+              ><label><input type="checkbox" id="star" /> Destaques</label>
+            </div>
+          </details>
+        </form>
+        <p id="count" role="status">Carregando catálogo…</p>
+        <div id="products" class="grid"></div>
+        <button class="btn light" hidden id="more">Ver mais produtos</button>
+      </section>
+      <section id="setores" class="section wrap">
+        <div class="eyebrow">Atendimento por setor</div>
+        <h2>Como podemos ajudar?</h2>
+        <div class="grid" id="contacts"></div>
+      </section>
+    </main>
+    <main id="cart" hidden class="admin">
+      <a href="#catalogo">← Continuar comprando</a>
+      <h1>Meu carrinho</h1>
+      <div id="lines"></div>
+      <form id="checkout" class="panel">
+        <h2>Detalhes do pedido</h2>
+        <div class="formgrid">
+          <label
+            >Seu nome<input
+              name="name"
+              autocomplete="name"
+              maxlength="80"
+              required
+              pattern=".*\S.*" /></label
+          ><label
+            >Como receber<select name="mode" id="mode">
+              <option>Retirada</option>
+              <option>Entrega</option>
+            </select></label
+          ><label hidden id="delivery"
+            >Endereço completo<input
+              name="address"
+              id="address"
+              autocomplete="street-address"
+              maxlength="220"
+              pattern=".*\S.*" /></label
+          ><label
+            >Data desejada<input name="date" id="date" type="date" required
+          /></label>
+          <label
+            >Observações<textarea
+              name="notes"
+              maxlength="350"
+            ></textarea></label
+          ><label
+            >Cartão de presente<textarea name="card" maxlength="350"></textarea>
+          </label>
+        </div>
+        <p>
+          Abra uma conversa por setor. Confira os dados e envie a mensagem no
+          WhatsApp. Aguarde a confirmação de disponibilidade, frete e prazo. Os
+          detalhes acima seguem em cada mensagem.
+        </p>
+        <div id="send"></div>
+      </form>
+    </main>
+    <dialog id="detail">
+      <form method="dialog"><button class="btn light">Fechar</button></form>
+      <div id="item"></div>
+    </dialog>
+    <div id="toast" role="status"></div>
+    <footer class="foot">
+      <div class="wrap">Acácia Floricultura · RNCWEB</div>
+    </footer>
+  </body>
+</html>
