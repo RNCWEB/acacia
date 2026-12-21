@@ -142,6 +142,16 @@ for (const name of process.argv.slice(2).length
     await p.click('[href="#products"]');
     await p.click("[data-new]");
     await shot("cadastro");
+    await p.setViewportSize({ width: 320, height: 640 });
+    assert(
+      await p.evaluate(
+        () =>
+          document.querySelector("#editor").scrollWidth <=
+          document.querySelector("#editor").clientWidth,
+      ),
+    );
+    await shot("cadastro-celular");
+    await p.setViewportSize({ width: 1366, height: 900 });
     await p.fill("#edit [name=name]", "Teste de cadastro");
     await p.fill("#edit [name=price]", "100");
     {

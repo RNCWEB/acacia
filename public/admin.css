@@ -172,3 +172,30 @@ progress {
     flex-basis: 100%;
   }
 }
+#edit {
+  text-align: left;
+  margin: 0;
+}
+#edit .formgrid > * {
+  min-width: 0;
+}
+#edit .actions {
+  margin-top: 12px;
+}
+#edit .thumb {
+  border-radius: 6px;
+}
+#edit input[type="file"] {
+  font-size: 14px;
+}
+@media (max-width: 480px) {
+  #editor {
+    padding: 16px;
+  }
+  .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .metrics div {
+    padding: 14px;
+  }
+}

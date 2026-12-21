@@ -6,7 +6,9 @@
   "scripts": {
     "build": "node scripts/build.js",
     "test": "npm run build && node tests/integration.js",
-    "dev": "npm run build && node scripts/dev.js"
+    "dev": "npm run build && node scripts/dev.js",
+    "deploy": "npm run build && node scripts/deploy.js",
+    "test:browser": "npm run build && node tests/browser.js && node tests/settings.js && node tests/volume.js"
   },
   "devDependencies": {
     "miniflare": "4.20260401.0",
