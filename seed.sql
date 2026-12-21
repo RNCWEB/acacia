@@ -1,0 +1,14 @@
+INSERT INTO settings VALUES(1,'Olá! Que bom receber você na Acácia 🌿 Conheça nosso catálogo em https://acacia-demo.rncwebb.workers.dev/ e conte como podemos ajudar.','');
+INSERT INTO categories VALUES('arranjos','Presentes e arranjos',0);
+INSERT INTO sectors VALUES('arranjos','Presentes e arranjos',0,'','47997162666','','',1,'Olá! Vim pelo catálogo da Acácia.','');
+INSERT INTO categories VALUES('plantas','Plantas internas',1);
+INSERT INTO sectors VALUES('plantas','Plantas internas',1,'','28992745086','','',1,'Olá! Vim pelo catálogo da Acácia.','');
+INSERT INTO categories VALUES('presentes','Cestas e presentes',2);
+INSERT INTO sectors VALUES('presentes','Cestas e presentes',2,'','','','',1,'Olá! Vim pelo catálogo da Acácia.','');
+INSERT INTO sectors VALUES('financeiro','Administrativo e financeiro',3,'','','','',1,'Olá! Vim pelo catálogo da Acácia.','');
+INSERT INTO products VALUES('1','Buquê delicado','Flores frescas em uma composição delicada.',14990,NULL,'arranjos','arranjos','Disponível',1,0,'[]','💐');
+INSERT INTO products VALUES('2','Rosas especiais','Um presente clássico para ocasiões especiais.',18990,NULL,'arranjos','arranjos','Disponível',1,0,'[]','🌹');
+INSERT INTO products VALUES('3','Arranjo do dia','Seleção de flores da estação.',12990,NULL,'arranjos','arranjos','Disponível',1,0,'[]','🌷');
+INSERT INTO products VALUES('4','Zamioculca','Planta ornamental para ambientes internos.',7990,NULL,'plantas','plantas','Disponível',1,0,'[]','🪴');
+INSERT INTO products VALUES('5','Verde natural','Uma opção especial para decorar.',6990,NULL,'plantas','plantas','Disponível',1,0,'[]','🌿');
+INSERT INTO products VALUES('6','Cesta de carinho','Uma cesta pensada para surpreender.',21990,NULL,'presentes','presentes','Disponível',1,0,'[]','🧺');
