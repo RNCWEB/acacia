@@ -334,10 +334,9 @@ textarea:focus-visible {
 }
 .product-row {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(85px, 0.85fr) minmax(
-      85px,
-      0.7fr
-    ) minmax(95px, 0.9fr) auto;
+  grid-template-columns:
+    minmax(0, 2fr) minmax(85px, 0.85fr) minmax(85px, 0.7fr)
+    minmax(95px, 0.9fr) auto;
   gap: 12px;
   align-items: center;
   padding: 14px;
@@ -489,10 +488,9 @@ progress {
     gap: 9px;
   }
   .product-row {
-    grid-template-columns: minmax(0, 1.5fr) minmax(80px, 0.8fr) minmax(
-        80px,
-        0.7fr
-      ) minmax(85px, 0.8fr) auto;
+    grid-template-columns:
+      minmax(0, 1.5fr) minmax(80px, 0.8fr) minmax(80px, 0.7fr)
+      minmax(85px, 0.8fr) auto;
   }
   .product-row .actions {
     flex-direction: column;
@@ -635,4 +633,42 @@ progress {
   #editor {
     padding: 14px;
   }
+}
+
+/* Keep catalog columns aligned and percentages readable. */
+.origin-legend b {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.product-row.row {
+  padding: 14px;
+}
+@media (min-width: 1201px) {
+  .product-row {
+    grid-template-columns:
+      minmax(0, 2fr) minmax(100px, 0.85fr) minmax(85px, 0.7fr)
+      minmax(95px, 0.9fr) 238px;
+  }
+}
+@media (min-width: 951px) and (max-width: 1200px) {
+  .product-row {
+    grid-template-columns:
+      minmax(0, 1.5fr) minmax(80px, 0.8fr) minmax(80px, 0.7fr)
+      minmax(85px, 0.8fr) 115px;
+  }
+}
+@media (max-width: 700px) {
+  .product-row.row {
+    padding: 10px;
+  }
+}
+body:has(#login:not([hidden])) {
+  display: grid;
+  place-items: center;
+}
+#login {
+  margin: 24px auto;
+}
+#results .metrics > div {
+  display: block;
 }
