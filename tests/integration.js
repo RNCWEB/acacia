@@ -123,6 +123,37 @@ for (const r2 of [true, false]) {
       { day, kind: "order", n: 1 },
       { day, kind: "view", n: 1 },
     ]);
+    assert.deepEqual(stats.visitsDaily, [{ day, n: 1 }]);
+    // Multiple views in one session do not inflate visits, even across midnight.
+    const previous = new Date(Date.now() - 10800000 - 86400000)
+      .toISOString()
+      .slice(0, 10);
+    const second = randomUUID();
+    await db
+      .prepare("INSERT INTO events VALUES(?,?,?,?,?)")
+      .bind(day, event.sid, "view", "produto", 1)
+      .run();
+    await db
+      .prepare("INSERT INTO events VALUES(?,?,?,?,?)")
+      .bind(previous, event.sid, "view", "loja", 2)
+      .run();
+    await db
+      .prepare("INSERT INTO events VALUES(?,?,?,?,?)")
+      .bind(day, second, "view", "loja", 3)
+      .run();
+    const corrected = await call("stats?from=" + previous + "&to=" + day);
+    assert.equal(
+      corrected.counts
+        .filter((x) => x.kind === "view")
+        .reduce((sum, x) => sum + x.n, 0),
+      4,
+    );
+    assert.deepEqual(corrected.visitsDaily, [
+      { day: previous, n: 1 },
+      { day, n: 1 },
+    ]);
+    const todayOnly = await call("stats?from=" + day + "&to=" + day);
+    assert.deepEqual(todayOnly.visitsDaily, [{ day, n: 2 }]);
     const next = randomUUID() + "Aa!!99AA";
     await call("password", { password, next: "weak" }, 400);
     const old = cookie;
