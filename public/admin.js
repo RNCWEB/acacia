@@ -12,10 +12,10 @@ import {
   options,
 } from "./common.js";
 const pages = {
-  home: "Visão geral",
+  home: "Painel",
   products: "Produtos",
   categories: "Categorias",
-  sectors: "Setores",
+  sectors: "Setores e contatos",
   service: "Atendimento",
   stats: "Estatísticas",
   settings: "Configurações",
@@ -81,6 +81,240 @@ const metrics = (data) =>
     )
     .join("") +
   "</div>";
+const paths = {
+  home: '<path d="m3 10 9-7 9 7v10h-6v-6H9v6H3z"/>',
+  products:
+    '<rect x="4" y="7" width="16" height="14" rx="2"/><path d="M8 9V6a4 4 0 0 1 8 0v3"/>',
+  categories:
+    '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+  sectors:
+    '<path d="M20 11a8 8 0 0 1-12 7L4 20l1-5a8 8 0 1 1 15-4Z"/><path d="M9 8c0 3 3 6 6 6l1-2-2-1-1 1-2-2 1-1-1-2z"/>',
+  service: '<path d="M4 12a8 8 0 0 1 16 0v5h-3v-6h3M4 11h3v6H4zM17 17v3h-5"/>',
+  stats: '<path d="M4 20V4M4 20h16M8 16v-4m5 4V7m5 9V4"/>',
+  settings:
+    '<circle cx="12" cy="12" r="3"/><path d="m10 3-1 3-3 1-3-1-1 4 3 2v2l-2 2 2 4 3-1 2 1 1 2 4-1 1-3 2-1 3 1 1-4-3-2V9l2-2-2-3-3 1-2-1-1-2z"/>',
+  security:
+    '<path d="m12 3 8 3v6c0 5-4 8-8 10-4-2-8-5-8-10V6z"/><path d="m9 12 2 2 4-4"/>',
+  order: '<path d="M4 5v14h16V5H4Zm5-2h6v4H9zM8 11h8m-8 4h6"/>',
+};
+const icon = (key) =>
+  '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">' +
+  paths[key] +
+  "</svg>";
+const fmt = (n) => Number(n).toLocaleString("pt-BR");
+const total = (counts, kind) =>
+  counts.filter((x) => x.kind === kind).reduce((n, x) => n + x.n, 0);
+const metric = (label, n, key) =>
+  '<div><span class="metric-icon">' +
+  icon(key) +
+  '</span><span><span class="metric-label">' +
+  h(label) +
+  "</span><strong>" +
+  h(n) +
+  "</strong></span></div>";
+let pendingProduct = null;
+function openProduct(id) {
+  pendingProduct = id || "";
+  if (location.hash === "#products") show();
+  else location.hash = "products";
+}
+function productRows(list, home = false) {
+  const header =
+    '<div class="product-row product-head" aria-hidden="true"><span>Produto</span><span>Categoria</span><span>Preço</span><span>Status</span><span>Ações</span></div>';
+  return list.length
+    ? '<div class="catalog-list">' +
+        header +
+        list
+          .map((x) => {
+            const image = x.images?.[0];
+            const cover =
+              image && /^[a-f0-9-]{36}$/.test(image)
+                ? '<img alt="" loading="lazy" src="/img/' + h(image) + '">'
+                : '<span class="product-placeholder" aria-hidden="true">' +
+                  h(x.emoji || "💐") +
+                  "</span>";
+            return (
+              '<div class="product-row row"><div class="product-name">' +
+              cover +
+              "<strong>" +
+              h(x.name) +
+              '</strong></div><span class="product-category"><span class="tag">' +
+              h(name("categories", x.category)) +
+              '</span></span><strong class="product-price">' +
+              money(price(x)) +
+              '</strong><span class="product-state tag ' +
+              (!x.visible || x.status !== "Disponível" ? "off" : "") +
+              '">' +
+              h(x.visible ? x.status : "Oculto") +
+              '</span><div class="actions">' +
+              button("Editar", home ? "home-edit" : "edit", x.id) +
+              button("Copiar link", home ? "home-share" : "share", x.id) +
+              button("Excluir", home ? "home-delete" : "delete", x.id, "line") +
+              "</div></div>"
+            );
+          })
+          .join("") +
+        "</div>"
+    : '<p class="muted">Nenhum produto encontrado.</p>';
+}
+function weekly(daily) {
+  const days = Array.from({ length: 7 }, (_, i) => today(6 - i));
+  const vals = days.map(
+    (day) => daily.find((x) => x.day === day && x.kind === "view")?.n || 0,
+  );
+  const max = Math.max(4, Math.ceil(Math.max(...vals) / 4) * 4);
+  const xx = (i) => 46 + i * 88,
+    yy = (n) => 150 - (120 * n) / max;
+  const points = vals.map((n, i) => xx(i) + "," + yy(n)).join(" ");
+  const grid = Array.from({ length: 5 }, (_, i) => {
+    const n = (max * i) / 4,
+      y = yy(n);
+    return (
+      '<line class="chart-grid" x1="46" x2="574" y1="' +
+      y +
+      '" y2="' +
+      y +
+      '"/><text class="chart-axis" x="37" y="' +
+      (y + 4) +
+      '" text-anchor="end">' +
+      h(fmt(n)) +
+      "</text>"
+    );
+  }).join("");
+  return (
+    '<figure class="chart-figure"><svg viewBox="0 0 600 190" role="img" aria-label="' +
+    h(
+      days
+        .map(
+          (d, i) =>
+            d.slice(8) +
+            "/" +
+            d.slice(5, 7) +
+            ": " +
+            fmt(vals[i]) +
+            " visualizações",
+        )
+        .join("; "),
+    ) +
+    '"><defs><linearGradient id="area-fill" x2="0" y2="1"><stop stop-color="#62db78" stop-opacity=".36"/><stop offset="1" stop-color="#62db78" stop-opacity="0"/></linearGradient></defs>' +
+    grid +
+    '<polygon points="46,150 ' +
+    points +
+    ' 574,150" fill="url(#area-fill)"/><polyline points="' +
+    points +
+    '" fill="none" stroke="#82ec8d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>' +
+    vals
+      .map(
+        (n, i) =>
+          '<circle cx="' +
+          xx(i) +
+          '" cy="' +
+          yy(n) +
+          '" r="4" fill="#82ec8d"><title>' +
+          fmt(n) +
+          " visualizações em " +
+          h(days[i]) +
+          '</title></circle><text class="chart-axis" x="' +
+          xx(i) +
+          '" y="178" text-anchor="middle">' +
+          h(days[i].slice(8) + "/" + days[i].slice(5, 7)) +
+          "</text>",
+      )
+      .join("") +
+    '</svg><figcaption class="muted">Visualizações registradas nos últimos 7 dias.</figcaption></figure>'
+  );
+}
+function origins(counts) {
+  const list = counts.filter((x) => x.kind === "source");
+  const sum = list.reduce((n, x) => n + x.n, 0);
+  const colors = [
+    "#ed6da4",
+    "#5994f3",
+    "#72df8c",
+    "#f1c56a",
+    "#a499ef",
+    "#afbab5",
+  ];
+  let offset = 0;
+  const arcs = list
+    .map((x, i) => {
+      const pct = (100 * x.n) / sum,
+        start = offset;
+      offset += pct;
+      return (
+        '<circle cx="80" cy="80" r="61" pathLength="100" fill="none" stroke="' +
+        colors[i % colors.length] +
+        '" stroke-width="20" stroke-dasharray="' +
+        pct +
+        " " +
+        (100 - pct) +
+        '" stroke-dashoffset="' +
+        -start +
+        '" transform="rotate(-90 80 80)"/>'
+      );
+    })
+    .join("");
+  return (
+    '<div class="origin-layout"><svg viewBox="0 0 160 160" role="img" aria-label="' +
+    fmt(sum) +
+    ' origens registradas"><circle cx="80" cy="80" r="61" fill="none" stroke="#293b31" stroke-width="20"/>' +
+    arcs +
+    '<text x="80" y="77" text-anchor="middle" fill="#f3faf4" font-size="23" font-weight="700">' +
+    fmt(sum) +
+    '</text><text x="80" y="98" text-anchor="middle" fill="#b0beb6" font-size="12">origens</text></svg><ul class="origin-legend">' +
+    (list
+      .map(
+        (x, i) =>
+          '<li><svg viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="5" fill="' +
+          colors[i % colors.length] +
+          '"/></svg>' +
+          h(
+            {
+              Anuncio: "Anúncio",
+              Direto: "Direto / não identificado",
+              Outro: "Outros",
+            }[x.item] || x.item,
+          ) +
+          "<b>" +
+          Math.round((100 * x.n) / sum) +
+          "%</b></li>",
+      )
+      .join("") ||
+      '<li class="muted">Sem origens registradas no período.</li>') +
+    "</ul></div>"
+  );
+}
+async function dashboard() {
+  const target = $("overview-stats");
+  try {
+    const { counts, daily } = await api(
+      "stats?from=" + today(6) + "&to=" + today(),
+    );
+    if (!target.isConnected) return;
+    const orders =
+      daily.find((x) => x.day === today() && x.kind === "order")?.n || 0;
+    target.innerHTML =
+      '<div class="metrics">' +
+      metric("Produtos", fmt(db.products.length), "products") +
+      metric("Pedidos iniciados hoje", fmt(orders), "order") +
+      metric("Visitas (7 dias)", fmt(total(counts, "view")), "stats") +
+      metric(
+        "Cliques WhatsApp (7 dias)",
+        fmt(total(counts, "contact")),
+        "sectors",
+      ) +
+      '</div><div class="dashboard-charts"><article class="panel"><h2>Visitas da semana</h2>' +
+      weekly(daily) +
+      '</article><article class="panel"><h2>Acessos por origem</h2>' +
+      origins(counts) +
+      '<p class="muted">Origens registradas nos últimos 7 dias.</p></article></div><p class="muted">Os pedidos iniciados e cliques não confirmam vendas.</p>';
+  } catch (e) {
+    if (!target.isConnected) return;
+    if (e.status === 401) return denied(e);
+    target.textContent =
+      "Não foi possível consultar as estatísticas. Abra Estatísticas para tentar novamente.";
+  }
+}
 function denied(e) {
   if (e.status === 401) {
     $("editor").close();
@@ -132,30 +366,56 @@ function show() {
     .map(
       ([key, label]) =>
         '<a class="' +
-        (page === key ? "current" : "") +
+        (page === key ? 'current" aria-current="page' : "") +
         '" href="#' +
         key +
         '">' +
+        icon(key) +
         label +
         "</a>",
     )
     .join("");
-  $("title").textContent = pages[page];
+  $("title").textContent = page === "home" ? "Olá, Cleide" : pages[page];
+  $("subtitle").textContent =
+    page === "home"
+      ? "Bem-vinda ao seu painel administrativo."
+      : {
+          products: "Cadastre e organize os produtos da sua loja.",
+          categories: "Organize o catálogo por categorias.",
+          sectors: "Gerencie contatos e responsáveis pelo atendimento.",
+          service: "Configure um contato alternativo.",
+          stats: "Acompanhe a atividade real da sua loja.",
+          settings: "Personalize a mensagem de saudação.",
+          security: "Proteja o acesso ao painel.",
+        }[page];
   const box = $("body");
+  box.oninput = null;
   if (page === "home") {
     const missing = db.sectors.filter((x) => !x.phone || !x.active);
     box.innerHTML =
-      metrics({
-        Produtos: db.products.length,
-        Visíveis: db.products.filter((p) => p.visible).length,
-        Esgotados: db.products.filter((p) => p.status === "Esgotado").length,
-        "Setores ativos": db.sectors.filter((s) => s.active).length,
-      }) +
-      '<section class="panel"><h2>Atendimento</h2><p>' +
+      '<div id="overview-stats" aria-live="polite"><div class="metrics">' +
+      metric("Produtos", fmt(db.products.length), "products") +
+      metric("Pedidos iniciados hoje", "…", "order") +
+      metric("Visitas (7 dias)", "…", "stats") +
+      metric("Cliques WhatsApp (7 dias)", "…", "sectors") +
+      "</div></div>" +
+      '<section class="panel"><div class="panel-head"><h2>Produtos do catálogo</h2><div class="actions"><a href="#products" class="btn light">Ver todos</a>' +
+      button("+ Novo produto", "home-new", "", "primary") +
+      "</div></div>" +
+      productRows(db.products.slice(0, 4), true) +
+      "</section>" +
+      '<section class="panel"><div class="panel-head"><h2>Atendimento</h2><a class="btn light" href="#sectors">Conferir contatos</a></div><p>' +
       (missing.length
         ? "Sem atendimento direto · " + missing.map((x) => h(x.name)).join(", ")
         : "Todos os setores têm contato cadastrado.") +
-      '</p><a class="btn light" href="#sectors">Conferir contatos</a></section><div class="actions"><a href="#products" class="btn">Gerir produtos</a><a href="#stats" class="btn light">Consultar estatísticas</a></div>';
+      '</p><p class="muted">' +
+      fmt(db.products.filter((p) => p.visible).length) +
+      " produtos visíveis · " +
+      fmt(db.products.filter((p) => p.status === "Esgotado").length) +
+      " esgotados · " +
+      fmt(db.sectors.filter((s) => s.active).length) +
+      " setores ativos</p></section>";
+    dashboard();
   } else if (singular[page]) {
     box.innerHTML =
       '<section class="panel">' +
@@ -170,6 +430,15 @@ function show() {
       '<div id="rows"></div></section>';
     box.oninput = rows;
     rows();
+    if (page === "products" && pendingProduct !== null) {
+      const id = pendingProduct;
+      pendingProduct = null;
+      if (!id) edit();
+      else {
+        const p = find(db.products, id);
+        if (p) edit(p);
+      }
+    }
   } else if (page === "stats") {
     box.innerHTML =
       '<form id="range" class="filters"><label>Período<select name="period"><option value="1">Hoje</option><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option><option value="90">Últimos 90 dias</option><option value="">Personalizado</option></select></label>' +
@@ -267,6 +536,10 @@ function rows() {
         (st === "Promoção" && x.promo !== null))
     );
   });
+  if (page === "products") {
+    $("rows").innerHTML = productRows(list);
+    return;
+  }
   $("rows").innerHTML =
     list
       .map(
@@ -389,8 +662,14 @@ async function photo(file) {
     } else {
       const img = new Image();
       const url = URL.createObjectURL(file);
-      img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
-      img.onerror = () => { URL.revokeObjectURL(url); reject(Error("Não foi possível abrir a foto.")); };
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        resolve(img);
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(Error("Não foi possível abrir a foto."));
+      };
       img.src = url;
     }
   });
@@ -398,18 +677,28 @@ async function photo(file) {
     factor = Math.min(1, 1440 / Math.max(bitmap.width, bitmap.height));
   c.width = Math.max(1, Math.round(bitmap.width * factor));
   c.height = Math.max(1, Math.round(bitmap.height * factor));
-  c.getContext("2d", { alpha: false }).drawImage(bitmap, 0, 0, c.width, c.height);
+  c.getContext("2d", { alpha: false }).drawImage(
+    bitmap,
+    0,
+    0,
+    c.width,
+    c.height,
+  );
   bitmap.close?.();
   // Safari may silently export PNG when WebP is requested.
   for (const format of ["image/jpeg", "image/webp"]) {
     for (const quality of [0.84, 0.65, 0.45, 0.3]) {
-      const blob = await new Promise((resolve) => c.toBlob(resolve, format, quality));
+      const blob = await new Promise((resolve) =>
+        c.toBlob(resolve, format, quality),
+      );
       if (blob?.type === format && blob.size <= 500000)
         return (await api("upload", blob)).id;
       if (blob?.type !== format) break;
     }
   }
-  throw Error("Não foi possível reduzir a foto para 500 KB. Escolha uma imagem menor.");
+  throw Error(
+    "Não foi possível reduzir a foto para 500 KB. Escolha uma imagem menor.",
+  );
 }
 $("edit").onsubmit = async (e) => {
   e.preventDefault();
@@ -437,8 +726,24 @@ $("edit").onsubmit = async (e) => {
   }
 };
 document.addEventListener("click", async (e) => {
-  const d = e.target.dataset;
+  const d = e.target.closest("button")?.dataset || e.target.dataset;
+  if (!d) return;
   try {
+    if ("homeNew" in d) openProduct();
+    if (d.homeEdit) openProduct(d.homeEdit);
+    if (d.homeShare) {
+      await navigator.clipboard.writeText(
+        location.origin + "/#produto/" + d.homeShare,
+      );
+      warn("Link copiado.");
+    }
+    if (
+      d.homeDelete &&
+      confirm("Excluir " + name("products", d.homeDelete) + "?")
+    ) {
+      await api("delete", { table: "products", id: d.homeDelete });
+      await load();
+    }
     if ("new" in d) edit();
     if (d.edit) edit(find(db[page], d.edit));
     if ("cancel" in d) $("editor").close();
@@ -483,6 +788,7 @@ async function stats() {
     const { counts, sessions, contacts } = await api(
       "stats?from=" + f.from.value + "&to=" + f.to.value,
     );
+    if (!target.isConnected) return;
     const total = (kind) =>
       counts.filter((x) => x.kind === kind).reduce((n, x) => n + x.n, 0);
     const chart = (label, kind, table) => {
