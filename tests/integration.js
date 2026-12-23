@@ -107,12 +107,22 @@ for (const r2 of [true, false]) {
     await call("event", event);
     await call("event", event);
     await call("event", { ...event, kind: "contact", item: "plantas" });
+    await call("event", { ...event, kind: "source", item: "Instagram" });
+    await call("event", { ...event, kind: "order", item: "plantas" });
     await call("login", { password });
     const day = new Date(Date.now() - 10800000).toISOString().slice(0, 10);
     const stats = await call("stats?from=" + day + "&to=" + day);
     assert.equal(stats.sessions, 1);
     assert.equal(stats.contacts, 1);
     assert.equal(stats.counts.find((x) => x.kind === "view").n, 1);
+    assert.equal(
+      stats.counts.find((x) => x.kind === "source").item,
+      "Instagram",
+    );
+    assert.deepEqual(stats.daily, [
+      { day, kind: "order", n: 1 },
+      { day, kind: "view", n: 1 },
+    ]);
     const next = randomUUID() + "Aa!!99AA";
     await call("password", { password, next: "weak" }, 400);
     const old = cookie;
