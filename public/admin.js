@@ -157,10 +157,9 @@ function productRows(list, home = false) {
         "</div>"
     : '<p class="muted">Nenhum produto encontrado.</p>';
 }
-function weekly(daily) {
-  const days = Array.from({ length: 7 }, (_, i) => today(6 - i));
+function weekly(visitsDaily, days) {
   const vals = days.map(
-    (day) => daily.find((x) => x.day === day && x.kind === "view")?.n || 0,
+    (day) => visitsDaily.find((x) => x.day === day)?.n || 0,
   );
   const max = Math.max(4, Math.ceil(Math.max(...vals) / 4) * 4);
   const xx = (i) => 46 + i * 88,
@@ -187,12 +186,7 @@ function weekly(daily) {
       days
         .map(
           (d, i) =>
-            d.slice(8) +
-            "/" +
-            d.slice(5, 7) +
-            ": " +
-            fmt(vals[i]) +
-            " visualizações",
+            d.slice(8) + "/" + d.slice(5, 7) + ": " + fmt(vals[i]) + " visitas",
         )
         .join("; "),
     ) +
@@ -212,7 +206,7 @@ function weekly(daily) {
           yy(n) +
           '" r="4" fill="#82ec8d"><title>' +
           fmt(n) +
-          " visualizações em " +
+          " visitas em " +
           h(days[i]) +
           '</title></circle><text class="chart-axis" x="' +
           xx(i) +
@@ -221,7 +215,7 @@ function weekly(daily) {
           "</text>",
       )
       .join("") +
-    '</svg><figcaption class="muted">Visualizações registradas nos últimos 7 dias.</figcaption></figure>'
+    '</svg><figcaption class="muted">Sessões com acesso à loja nos últimos 7 dias.</figcaption></figure>'
   );
 }
 function origins(counts) {
@@ -285,35 +279,48 @@ function origins(counts) {
     "</ul></div>"
   );
 }
+let overviewPending;
+const visitTotal = (visitsDaily) =>
+  visitsDaily.reduce((sum, day) => sum + day.n, 0);
 async function dashboard() {
   const target = $("overview-stats");
+  if (!db || !target || overviewPending === target) return;
+  overviewPending = target;
+  const days = Array.from({ length: 7 }, (_, i) => today(6 - i));
   try {
-    const { counts, daily } = await api(
-      "stats?from=" + today(6) + "&to=" + today(),
+    const { counts, daily, visitsDaily } = await api(
+      "stats?from=" + days[0] + "&to=" + days[6],
     );
     if (!target.isConnected) return;
     const orders =
-      daily.find((x) => x.day === today() && x.kind === "order")?.n || 0;
-    target.innerHTML =
+      daily.find((x) => x.day === days[6] && x.kind === "order")?.n || 0;
+    const html =
       '<div class="metrics">' +
       metric("Produtos", fmt(db.products.length), "products") +
       metric("Pedidos iniciados hoje", fmt(orders), "order") +
-      metric("Visitas (7 dias)", fmt(total(counts, "view")), "stats") +
+      metric("Visitas (7 dias)", fmt(visitTotal(visitsDaily)), "stats") +
       metric(
         "Cliques WhatsApp (7 dias)",
         fmt(total(counts, "contact")),
         "sectors",
       ) +
       '</div><div class="dashboard-charts"><article class="panel"><h2>Visitas da semana</h2>' +
-      weekly(daily) +
+      weekly(visitsDaily, days) +
       '</article><article class="panel"><h2>Acessos por origem</h2>' +
       origins(counts) +
-      '<p class="muted">Origens registradas nos últimos 7 dias.</p></article></div><p class="muted">Os pedidos iniciados e cliques não confirmam vendas.</p>';
+      '<p class="muted">Origens registradas nos últimos 7 dias.</p></article></div><p class="muted">Visitas contam sessões de navegação, não cada página aberta. Atualização automática a cada 30 segundos. Pedidos iniciados e cliques não confirmam vendas.</p>';
+    if (target.dataset.rendered !== html) {
+      target.innerHTML = html;
+      target.dataset.rendered = html;
+    }
   } catch (e) {
     if (!target.isConnected) return;
     if (e.status === 401) return denied(e);
+    delete target.dataset.rendered;
     target.textContent =
-      "Não foi possível consultar as estatísticas. Abra Estatísticas para tentar novamente.";
+      "Não foi possível consultar as estatísticas. Tentaremos novamente em 30 segundos.";
+  } finally {
+    if (overviewPending === target) overviewPending = null;
   }
 }
 function denied(e) {
@@ -790,7 +797,7 @@ async function stats() {
   target.innerHTML =
     '<p class="muted" role="status">Consultando estatísticas…</p>';
   try {
-    const { counts, sessions, contacts } = await api(
+    const { counts, sessions, contacts, visitsDaily } = await api(
       "stats?from=" + f.from.value + "&to=" + f.to.value,
     );
     if (!target.isConnected || request !== statsRequest) return;
@@ -823,8 +830,9 @@ async function stats() {
     };
     target.innerHTML =
       metrics({
+        Visitas: visitTotal(visitsDaily),
         Visualizações: total("view"),
-        Sessões: sessions,
+        "Sessões registradas": sessions,
         "Cliques em produtos": total("product"),
         Adições: total("add"),
         WhatsApp: total("contact"),
@@ -833,7 +841,7 @@ async function stats() {
           ? ((100 * contacts) / sessions).toFixed(1) + "%"
           : "—",
       }) +
-      '<p>Cliques e pedidos iniciados não confirmam vendas. Horário de Brasília.</p><div class="stats">' +
+      '<p>Visitas contam sessões com acesso à loja; visualizações incluem as páginas abertas. Cliques e pedidos iniciados não confirmam vendas. Horário de Brasília.</p><div class="stats">' +
       chart("Atendimento por setor", "contact", "sectors") +
       chart("Produtos mais abertos", "product", "products") +
       chart("Categorias mais acessadas", "category", "categories") +
@@ -846,4 +854,10 @@ async function stats() {
   }
 }
 window.onhashchange = show;
+setInterval(() => {
+  if (!document.hidden && page === "home") dashboard();
+}, 30000);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && page === "home") dashboard();
+});
 load().catch(denied);
