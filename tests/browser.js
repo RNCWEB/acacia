@@ -136,11 +136,17 @@ for (const name of process.argv.slice(2).length
     await p.fill("#auth input", password);
     await p.click("#auth button");
     await p.waitForSelector("#app:visible");
+    await p.waitForSelector("#overview-stats .dashboard-charts");
+    assert.equal(await p.locator(".metrics strong").first().textContent(), "6");
+    assert.equal(
+      await p.locator("#overview-stats .dashboard-charts > article").count(),
+      2,
+    );
     await shot("painel-celular");
     await p.setViewportSize({ width: 1366, height: 900 });
     await shot("painel");
-    await p.click('[href="#products"]');
-    await p.click("[data-new]");
+    await p.click("[data-home-new]");
+    await p.waitForSelector("#editor[open]");
     await shot("cadastro");
     await p.setViewportSize({ width: 320, height: 640 });
     assert(
