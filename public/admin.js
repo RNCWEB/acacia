@@ -227,23 +227,24 @@ function weekly(daily) {
 function origins(counts) {
   const list = counts.filter((x) => x.kind === "source");
   const sum = list.reduce((n, x) => n + x.n, 0);
-  const colors = [
-    "#ed6da4",
-    "#5994f3",
-    "#72df8c",
-    "#f1c56a",
-    "#a499ef",
-    "#afbab5",
-  ];
+  const colors = {
+    Instagram: "#ed6da4",
+    Google: "#5994f3",
+    Direto: "#72df8c",
+    WhatsApp: "#49bba4",
+    Anuncio: "#f1c56a",
+    Outro: "#afbab5",
+  };
+  const color = (x) => colors[x.item] || "#a499ef";
   let offset = 0;
   const arcs = list
-    .map((x, i) => {
+    .map((x) => {
       const pct = (100 * x.n) / sum,
         start = offset;
       offset += pct;
       return (
         '<circle cx="80" cy="80" r="61" pathLength="100" fill="none" stroke="' +
-        colors[i % colors.length] +
+        color(x) +
         '" stroke-width="20" stroke-dasharray="' +
         pct +
         " " +
@@ -264,9 +265,9 @@ function origins(counts) {
     '</text><text x="80" y="98" text-anchor="middle" fill="#b0beb6" font-size="12">origens</text></svg><ul class="origin-legend">' +
     (list
       .map(
-        (x, i) =>
+        (x) =>
           '<li><svg viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="5" fill="' +
-          colors[i % colors.length] +
+          color(x) +
           '"/></svg>' +
           h(
             {
@@ -781,14 +782,18 @@ document.addEventListener("click", async (e) => {
     denied(err);
   }
 });
+let statsRequest = 0;
 async function stats() {
   const f = $("range"),
-    target = $("results");
+    target = $("results"),
+    request = ++statsRequest;
+  target.innerHTML =
+    '<p class="muted" role="status">Consultando estatísticas…</p>';
   try {
     const { counts, sessions, contacts } = await api(
       "stats?from=" + f.from.value + "&to=" + f.to.value,
     );
-    if (!target.isConnected) return;
+    if (!target.isConnected || request !== statsRequest) return;
     const total = (kind) =>
       counts.filter((x) => x.kind === kind).reduce((n, x) => n + x.n, 0);
     const chart = (label, kind, table) => {
@@ -835,6 +840,8 @@ async function stats() {
       chart("Origem das sessões", "source") +
       "</div>";
   } catch (err) {
+    if (!target.isConnected || request !== statsRequest) return;
+    target.textContent = "Não foi possível consultar este período.";
     denied(err);
   }
 }
