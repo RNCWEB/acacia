@@ -353,6 +353,11 @@ async function route(r, { DB, PHOTOS }, ctx) {
           " GROUP BY kind,item ORDER BY n DESC",
         ...range,
       ),
+      visitsDaily: await all(
+        "SELECT day,count(*) n FROM (SELECT sid,min(day) day" + filter +
+          " AND kind='view' GROUP BY sid) GROUP BY day ORDER BY day",
+        ...range,
+      ),
       daily: await all(
         "SELECT day,kind,count(*) n" + filter +
           " AND kind IN ('view','order') GROUP BY day,kind ORDER BY day",
