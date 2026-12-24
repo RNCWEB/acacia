@@ -77,7 +77,62 @@ function contacts(s, cartOnly = false) {
     (alt ? "<p>Precisa de ajuda?</p>" + a(alt, "Contato alternativo") : "")
   );
 }
-async function quickOrder(id) {
+
+function paymentFields(container) {
+  container.innerHTML = '<label>Forma de pagamento<select required name="payment"><option value="">Selecione</option><option>Pix</option><option>Dinheiro</option><option>Cartão</option></select></label>' +
+    '<label hidden>Tipo de cartão<select required disabled name="cardType"><option value="">Selecione</option><option>Crédito</option><option>Débito</option></select></label>' +
+    '<label hidden>Precisa de troco?<select required disabled name="change"><option value="">Selecione</option><option>Não</option><option>Sim</option></select></label>' +
+    '<label hidden>Troco para quanto? (R$)<input disabled required name="cash" inputmode="decimal" placeholder="Ex. 300,00" maxlength="12" pattern="[0-9]+([,.][0-9]{1,2})?" /></label>';
+  const [method, type, change, cash] = container.querySelectorAll('select,input');
+  function show(field, visible) {
+    field.disabled = field.parentElement.hidden = !visible;
+    if (!visible) field.value = '';
+  }
+  function update() {
+    show(type, method.value === 'Cartão');
+    show(change, method.value === 'Dinheiro');
+    show(cash, change.value === 'Sim');
+    cash.setCustomValidity('');
+  }
+  container.onchange = update;
+  cash.oninput = () => cash.setCustomValidity('');
+  update();
+  return total => {
+    if (method.value === 'Cartão') return 'Pagamento: Cartão de ' + type.value.toLowerCase();
+    if (method.value === 'Pix') return 'Pagamento: Pix';
+    if (change.value === 'Não') return 'Pagamento: Dinheiro · Sem troco';
+    const amount = Math.round(Number(cash.value.replace(',', '.')) * 100);
+    if (!(amount >= total && amount > 0)) {
+      cash.setCustomValidity('Informe um valor de pelo menos ' + money(total) + '.');
+      cash.reportValidity(); cash.setCustomValidity('');
+      return null;
+    }
+    return 'Pagamento: Dinheiro · Troco para ' + money(amount);
+  };
+}
+const checkoutPayment = document.createElement('div');
+checkoutPayment.className = 'formgrid';
+$('checkout').querySelector('.formgrid').after(checkoutPayment);
+const paymentText = paymentFields(checkoutPayment);
+function quickPayment(id) {
+  const dialog = document.createElement('dialog');
+  dialog.innerHTML = '<form><h2>Como vai pagar?</h2><p></p><div class="formgrid"></div><p><button type="button" class="btn light">Cancelar</button> <button class="btn">Abrir WhatsApp</button></p></form>';
+  document.body.append(dialog);
+  const p = product(id);
+  dialog.querySelector('p').textContent = p.name + ' · ' + money(price(p));
+  const describe = paymentFields(dialog.querySelector('div'));
+  dialog.querySelector('button').onclick = () => dialog.close();
+  dialog.onclose = () => dialog.remove();
+  dialog.querySelector('form').onsubmit = e => {
+    e.preventDefault();
+    const payment = describe(price(p));
+    if (!payment) return;
+    dialog.close();
+    quickOrder(id, payment);
+  };
+  dialog.showModal();
+}
+async function quickOrder(id, payment) {
   const p = product(id);
   try {
     const q = await api("quote", {
@@ -93,7 +148,7 @@ async function quickOrder(id) {
           q.items[0].name +
           " (" +
           money(q.total) +
-          "). Podemos combinar a entrega ou retirada?",
+          ").\n" + payment + "\nPodemos combinar a entrega ou retirada?",
       ),
     );
   } catch (e) {
@@ -174,23 +229,81 @@ function card(p, detail = false) {
     "</div></div>"
   );
 }
+let saved=new Set(),favOnly=false;
+try{saved=new Set(JSON.parse(localStorage.acaciaFav||'[]'))}catch{}
+const featured=['Sol da Ilha','Jardim de Lírios','Amor em Flor','Doce Aurora'];
+function controls(p){
+ const id=h(p.id),q=cart[p.id],name=h(p.name);
+ if(p.status==='Esgotado')return '<button disabled>Esgotado</button>';
+ return q?'<button aria-label="Diminuir '+name+'" data-minus="'+id+'">−</button><b>'+q+'</b><button aria-label="Aumentar '+name+'" data-add="'+id+'">+</button>':'<button data-add="'+id+'">＋　Adicionar</button>'
+}
+function tile(p){
+ let id=h(p.id),name=h(p.name);
+ return '<a class="open" href="#produto/'+id+'">'+(p.images.length?'<img loading="lazy" alt="" src="/img/'+p.images[0]+'">':'<div>✿</div>')+'<h3>'+name+'</h3></a><button class="save" aria-label="Favoritar '+name+'" aria-pressed="'+saved.has(p.id)+'" data-save="'+id+'"></button><strong>'+(p.promo!==null?'<del>'+money(p.price)+'</del> ':'')+money(price(p))+'</strong>'+(p.status==='Sob encomenda'?'<small>Sob encomenda</small>':'')+'<div class="buy" data-id="'+id+'">'+controls(p)+'</div>'
+}
+function syncTiles(){document.querySelectorAll('.buy').forEach(el=>{const p=product(el.dataset.id);if(p&&el.dataset.qty!==String(cart[p.id]||0)){el.dataset.qty=cart[p.id]||0;el.innerHTML=controls(p)}})}
+function toggleSave(t){
+ let id=t.dataset.save;saved.has(id)?saved.delete(id):saved.add(id);
+ try{localStorage.acaciaFav=JSON.stringify([...saved])}catch{}
+ t.setAttribute('aria-pressed',saved.has(id));if(favOnly)render()
+}
+function updateBag(total){
+ const n=Number($('cartCount').textContent);
+ $('sum').textContent=n+(n===1?' item · ':' itens · ')+money(total);
+ $('float').hidden=!n;document.body.classList.toggle('filled',!!n)
+}
+function resetAll(){
+ $('filters').reset();$('search').value='';category='';$('sort').value='';limit=24;
+ if(location.hash.startsWith('#categoria'))history.replaceState(null,'','#catalogo');
+ if(db)render()
+}
+function navigate(page){
+ if(page!=='produto')favOnly=page==='favoritos';
+ if(page==='inicio'||favOnly)resetAll();
+ document.body.dataset.page=page||'inicio';
+ $('heading').textContent=favOnly?'Favoritos':'Encontre seu produto';
+ $('dock').querySelectorAll('a').forEach(a=>a.classList.toggle('current',a.hash==='#'+(page==='categoria'?'catalogo':page||'inicio')));
+ if($('filterBox').open)$('filterBox').close()
+}
+let bands=[['',''],['','100'],['100','200'],['200.01','']];
+function decorate(list){
+ const mode=$('sort').value;
+ const rank=p=>p.featured?-1:featured.includes(p.name)?featured.indexOf(p.name):10;
+ list.sort((a,b)=>mode==='name'?a.name.localeCompare(b.name,'pt-BR'):mode?(price(a)-price(b))*(mode==='low'?1:-1):rank(a)-rank(b));
+ $('sorted').textContent=$('sort').selectedOptions[0].textContent;
+ $('ranges').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',bands[i][0]===$('min').value&&bands[i][1]===$('max').value));
+ const tags=[group(category),$('stock').value,$('promo').checked&&'Promoções',$('star').checked&&'Destaques',!document.querySelector('#ranges [aria-pressed=true]')&&'Preço'].filter(Boolean);
+ $('summary').hidden=!tags.length;$('clear').textContent=tags.join(' · ')+' ×';
+ $('count').hidden=!!list.length;
+}
+$('ranges').onclick=e=>{let i=e.target.dataset.range;if(i===undefined||!db)return;[$('min').value,$('max').value]=bands[i];limit=24;render()};
+$('sort').onchange=()=>db&&render();
+$('search').oninput=()=>{if(!db)return;if(location.hash==='#setores')location.hash='catalogo';limit=24;render();window.scrollTo(0,0)};
+$('tune').onclick=()=>$('filterBox').showModal();
+$('resetFilters').onclick=$('clear').onclick=resetAll;
+$('dialogCategories').onclick=e=>{if(e.target.closest('a'))$('filterBox').close()};
+$('filters').addEventListener('submit',()=>$('filterBox').close());
+$('dock').onclick=e=>{if(e.target.closest('a')?.hash===location.hash)route()};
+
 function render() {
-  $("categories").innerHTML = [{ id: "", name: "Ver tudo" }, ...db.categories]
+  if (category && !group(category)) { category = ""; if (location.hash.startsWith("#categoria/")) history.replaceState(null, "", "#catalogo"); }
+  const chips = [{ id: "", name: "Todos os produtos" }, ...db.categories]
     .map(
       (c) =>
         '<a class="chip ' +
         (category === c.id ? "active" : "") +
-        '" href="' +
-        (c.id ? "#categoria/" + c.id : "#catalogo") +
+        '" ' + (category === c.id ? 'aria-current="true" ' : '') + 'href="' +
+        (c.id ? "#categoria/" + encodeURIComponent(c.id) : "#catalogo") +
         '">' +
         h(c.name) +
         "</a>",
     )
     .join("");
+  $("categories").innerHTML = $("dialogCategories").innerHTML = chips;
   const q = norm($("search").value.trim());
   const list = db.products.filter(
     (p) =>
-      (!category || p.category === category) &&
+      (!favOnly || saved.has(p.id)) && (!category || p.category === category) &&
       norm(p.name + " " + p.description + " " + group(p.category)).includes(
         q,
       ) &&
@@ -200,12 +313,13 @@ function render() {
       (!$("promo").checked || p.promo !== null) &&
       (!$("star").checked || p.featured),
   );
+  decorate(list);
   $("count").textContent = list.length
     ? list.length + " produto(s)"
     : "Nenhum produto encontrado. Experimente outros filtros.";
   $("products").innerHTML = list
     .slice(0, limit)
-    .map((p) => '<article class="product">' + card(p) + "</article>")
+    .map((p) => '<article class="product">' + tile(p) + "</article>")
     .join("");
   $("more").hidden = list.length <= limit;
   $("contacts").innerHTML = db.sectors
@@ -300,12 +414,14 @@ function basket() {
     : "Seu carrinho está vazio.";
   $("checkout").hidden = !html;
   $("send").innerHTML = buttons;
+  updateBag(total);
 }
 document.addEventListener("click", (e) => {
   const t = e.target.closest("button,a");
   if (!t) return;
   const { contact, add, minus, remove } = t.dataset;
-  if (t.dataset.quick) return quickOrder(t.dataset.quick);
+  if(t.dataset.save){toggleSave(t);return}
+  if (t.dataset.quick) return quickPayment(t.dataset.quick);
   if (contact) track("contact", contact);
   const id = add || minus || remove;
   if (!id) return;
@@ -317,12 +433,14 @@ document.addEventListener("click", (e) => {
     if ($("detail").open) $("detail").close();
     $("toast").textContent = "Produto adicionado ao carrinho";
     clearTimeout(timer);
+    if(!$("shop").hidden)$("toast").textContent="";
     timer = setTimeout(() => ($("toast").textContent = ""), 2200);
   } else if (remove || --cart[id] <= 0) delete cart[id];
   try {
     localStorage.setItem(storage, JSON.stringify(cart));
   } catch {}
   basket();
+  syncTiles();
 });
 $("mode").onchange = () => {
   $("delivery").hidden = !($("address").required =
@@ -336,6 +454,8 @@ $("checkout").onsubmit = async (e) => {
   if (!id) return;
   const lines = grouped().get(id),
     form = Object.fromEntries(new FormData(e.target));
+  const payment = paymentText(lines.reduce((sum, x) => sum + x.qty * x.price, 0));
+  if (!payment) return;
   button.disabled = true;
   try {
     const q = await api("quote", { sector: id, lines });
@@ -358,10 +478,11 @@ $("checkout").onsubmit = async (e) => {
           money(x.qty * x.price),
       ),
       "Subtotal: " + money(q.total),
+      payment,
       form.mode + (form.mode === "Entrega" ? " em " + form.address : ""),
       "Data: " + form.date.split("-").reverse().join("/"),
       form.notes && "Observações: " + form.notes,
-      form.card && "Cartão: " + form.card,
+      form.card && "Cartão de presente: " + form.card,
       "Pode confirmar disponibilidade, prazo e valor final?",
     ]
       .filter(Boolean)
@@ -389,6 +510,7 @@ $("more").onclick = () => {
 function route() {
   if (!db) return;
   const [page, id] = location.hash.slice(1).split("/");
+  navigate(page);
   if (page !== "produto" && $("detail").open) $("detail").close();
   $("shop").hidden = page === "cart";
   $("cart").hidden = page !== "cart";
@@ -402,8 +524,9 @@ function route() {
     return;
   }
   if (page === "categoria" || page === "catalogo") {
-    category = page === "categoria" ? id : "";
-    if (category && group(category)) track("category", id);
+    category = page === "categoria" && group(id) ? id : "";
+    if (category) track("category", id);
+    else if (page === "categoria") history.replaceState(null, "", "#catalogo");
     limit = 24;
   }
   render();
@@ -412,7 +535,7 @@ function route() {
     $("item").innerHTML = p ? card(p, true) : "Produto indisponível.";
     if (p) track("product", id);
     $("detail").showModal();
-  } else if (page)
+  } else if (!page || page==="inicio") window.scrollTo(0,0); else if(page)
     $(page === "setores" ? "setores" : "catalogo").scrollIntoView();
 }
 $("detail").onclose = () => {
@@ -420,7 +543,7 @@ $("detail").onclose = () => {
     history.replaceState(
       null,
       "",
-      category ? "#categoria/" + category : "#catalogo",
+      favOnly ? "#favoritos" : category ? "#categoria/" + category : "#catalogo",
     );
 };
 async function refresh() {

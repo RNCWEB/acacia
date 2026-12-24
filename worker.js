@@ -102,6 +102,10 @@ async function route(r, { DB, PHOTOS }, ctx) {
         : ["/admin", "/admin/"].includes(p)
           ? "/admin.html"
           : p;
+    if (Object.hasOwn(assets, file) && /\.(jpg|webp)$/.test(file))
+      return new Response(Uint8Array.from(atob(assets[file]), c => c.charCodeAt(0)), {
+        headers: {"Content-Type": file.endsWith(".jpg") ? "image/jpeg" : "image/webp", "Cache-Control": "public, max-age=86400"},
+      });
     if (Object.hasOwn(assets, file))
       return new Response(assets[file], {
         headers: {

@@ -4,56 +4,23 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Acácia | Floricultura</title>
-    <meta name="theme-color" content="#f7f4ee" />
+    <meta name="theme-color" content="#00351b" />
     <meta
       name="description"
       content="Escolha flores, arranjos, plantas e presentes da Acácia Floricultura. Combine entrega ou retirada pelo WhatsApp."
     />
     <meta name="author" content="RNCWEB" />
-    <link rel="stylesheet" href="/base.css" />
-    <script type="module" src="/shop.js"></script>
+    <link rel="stylesheet" href="/shop.css" />
+    <script type="module" src="/shop.js?v=categorias1"></script>
   </head>
   <body>
-    <header>
-      <div class="bar">
-        <a href="/" class="logo"
-          >Acácia <span class="sub">floricultura</span></a
-        >
-        <nav class="nav">
-          <a href="#catalogo">Catálogo</a><a href="#setores">Atendimento</a
-          ><a class="btn" href="#cart"
-            >Carrinho (<span id="cartCount">0</span>)</a
-          >
-        </nav>
-      </div>
-    </header>
-    <main id="shop">
-      <section class="hero">
-        <div class="wrap">
-          <div class="eyebrow">Flores, presentes e carinho</div>
-          <h1>Um presente especial começa aqui.</h1>
-          <p class="lead">
-            Conheça nossos arranjos, plantas e presentes. Escolha o que você
-            procura e fale diretamente com a pessoa responsável pelo
-            atendimento.
-          </p>
-          <a class="btn" href="#catalogo">Explorar catálogo →</a>
-        </div>
-      </section>
-      <section id="catalogo" class="section wrap">
-        <div class="eyebrow">Nossa seleção</div>
-        <h2>Catálogo</h2>
-        <form id="filters">
-          <div class="categories" id="categories"></div>
-          <label
-            >Buscar produtos<input
-              id="search"
-              type="search"
-              placeholder="Nome, descrição ou categoria"
-          /></label>
-          <details>
-            <summary>Filtrar por preço e disponibilidade</summary>
-            <div class="filters">
+    <header><div class="wrap"><div class="mast"><a href="#inicio"><img src="/acacia-original.jpg" width="978" height="584" fetchpriority="high" alt="">Acácia da Ilha</a><a href="#cart" aria-label="Abrir sacola"><svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" fill="none" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16l2 15H2z M8 9V6a4 4 0 018 0v3"/></svg><b id="cartCount">0</b></a></div>
+<div class="find"><svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" fill="none" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 17l5 5M2 10.5a8.5 8.5 0 1017 0 8.5 8.5 0 10-17 0"/></svg><input id="search" aria-label="Buscar produtos" type="search" placeholder="Buscar produtos"><button id="tune" aria-label="Filtros e categorias"><svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" fill="none" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 7h12m6 0h2M2 17h3m6 0h11M14 7a3 3 0 106 0 3 3 0 10-6 0M5 17a3 3 0 106 0 3 3 0 10-6 0"/></svg></button></div></div></header>
+<main id="shop"><div class="delivery"><svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" fill="none" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 5h13v12H7M3 17H1V5M14 9h5l4 5v3h-2M14 17h3M3 18a2 2 0 104 0 2 2 0 10-4 0M17 18a2 2 0 104 0 2 2 0 10-4 0"/></svg><svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" fill="none" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22S4 14 4 9a8 8 0 0116 0c0 5-8 13-8 13M9 9a3 3 0 106 0 3 3 0 10-6 0"/></svg>Entrega ou retirada em São Francisco do Sul</div>
+<section id="catalogo" class="wrap"><div class="title"><h1 id="heading">Encontre seu produto</h1><label><svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" fill="none" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 20V4l-4 4M6 4l4 4M18 4v16l-4-4M18 20l4-4"/></svg><span id="sorted">Ordenar</span><select aria-label="Ordenar" id="sort"><option value="">Ordenar</option><option value="low">Menor preço</option><option value="high">Maior preço</option><option value="name">Nome</option></select></label></div>
+<nav class="catalog-categories" aria-label="Categorias de produtos"><h2>Escolha uma categoria</h2><div id="categories" class="categories"></div></nav>
+<div id="ranges"><button data-range="0">Todos</button><button data-range="1">Até R$ 100</button><button data-range="2">R$ 100 a 200</button><button data-range="3">Acima de R$ 200</button></div>
+<dialog id="filterBox"><form id="filters"><h2>Filtros</h2><div id="dialogCategories" class="categories"></div><div class="filters">
               <label
                 >De (R$)<input
                   type="number"
@@ -73,9 +40,8 @@
               ><label><input type="checkbox" id="promo" /> Promoções</label
               ><label><input type="checkbox" id="star" /> Destaques</label>
             </div>
-          </details>
-        </form>
-        <p id="count" role="status">Carregando catálogo…</p>
+          <button type="button" class="btn light" id="resetFilters">Limpar</button> <button class="btn">Ver produtos</button></form></dialog>
+<div id="summary" hidden><button id="clear"></button></div><p id="count" role="status">Carregando catálogo…</p>
         <div id="products" class="grid"></div>
         <button class="btn light" hidden id="more">Ver mais produtos</button>
       </section>
@@ -87,7 +53,7 @@
     </main>
     <main id="cart" hidden class="admin">
       <a href="#catalogo">← Continuar comprando</a>
-      <h1>Meu carrinho</h1>
+      <h1>Minha sacola</h1>
       <div id="lines"></div>
       <form id="checkout" class="panel">
         <h2>Detalhes do pedido</h2>
@@ -139,5 +105,5 @@
     <footer class="foot">
       <div class="wrap">Acácia Floricultura · RNCWEB</div>
     </footer>
-  </body>
+  <a id="float" href="#cart" hidden><svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" fill="none" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16l2 15H2z M8 9V6a4 4 0 018 0v3"/></svg><strong id="sum"></strong><b>Ver sacola →</b></a><nav id="dock"><a href="#inicio"><svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" fill="none" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21V10l9-8 9 8v11h-6v-7H9v7z"/></svg>Início</a><a href="#catalogo"><svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" fill="none" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>Catálogo</a><a href="#favoritos"><svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" fill="none" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21 3 12C-3 4 7 -1 12 6 17 -1 27 4 21 12Z"/></svg>Favoritos</a><a href="#setores"><svg viewBox="0 0 24 24" width="22" height="22" stroke="currentColor" fill="none" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 15v-4a9 9 0 0118 0v6q0 5-7 5h-2M3 12h4v7H5q-2 0-2-2zM21 12h-4v7h3"/></svg>Atendimento</a></nav></body>
 </html>
