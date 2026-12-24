@@ -74,7 +74,7 @@ function contacts(s, cartOnly = false) {
         ? ""
         : a(s.phone, "Conversar pelo WhatsApp")
       : "<p>Atendimento indisponível neste setor.</p>") +
-    (alt ? "<p>Precisa de ajuda?</p>" + a(alt, "Contato alternativo") : "")
+    (alt && alt !== s.phone ? "<p>Precisa de ajuda?</p>" + a(alt, "Contato alternativo") : "")
   );
 }
 

@@ -81,6 +81,33 @@ const types = {
   css: "text/css",
   svg: "image/svg+xml",
 };
+// Category routing is resolved at read/quote time; stored product links stay intact.
+const MAIN_SECTOR = "routing-main";
+const routeName = (name) => String(name || "").normalize("NFD")
+  .replace(/[\u0300-\u036f]/g, "").trim().replace(/\s+/g, " ").toLowerCase();
+const usableSector = (s) => !!(s?.active && s.phone);
+function routing(categories, sectors, settings) {
+  const main = settings?.alternative ? {
+    id: MAIN_SECTOR, name: "Atendimento geral", active: 1,
+    phone: settings.alternative, alternative: "", message: "", description: "", hours: "",
+  } : null;
+  const byId = new Map(sectors.map(s => [s.id, s]));
+  const byCategory = new Map(categories.map(c => {
+    const exact = sectors.find(s => s.name === c.name);
+    const candidates = sectors.filter(s => routeName(s.name) === routeName(c.name));
+    return [c.id, exact || (candidates.length === 1 ? candidates[0] : null)];
+  }));
+  return {
+    main,
+    sectorFor(product) {
+      const assigned = byCategory.get(product.category);
+      if (usableSector(assigned)) return assigned;
+      if (main) return main;
+      // No general contact configured: retain legacy links for unmatched categories.
+      return assigned || byId.get(product.sector);
+    }
+  };
+}
 async function route(r, { DB, PHOTOS }, ctx) {
   const url = new URL(r.url),
     p = url.pathname,
@@ -156,10 +183,15 @@ async function route(r, { DB, PHOTOS }, ctx) {
         sql("SELECT " + (admin ? "*" : "alternative") + " FROM settings"),
       ])
     ).map((x) => x.results);
+    const routes = routing(categories, sectors, settings[0]);
     return {
       categories,
-      sectors,
-      products: products.map((x) => ({ ...x, images: JSON.parse(x.images) })),
+      sectors: !admin && routes.main ? [...sectors, routes.main] : sectors,
+      products: products.map((x) => ({
+        ...x,
+        sector: admin ? x.sector : routes.sectorFor(x)?.id || x.sector,
+        images: JSON.parse(x.images),
+      })),
       settings: settings[0],
       storage: PHOTOS ? "R2" : "D1",
     };
@@ -223,7 +255,9 @@ async function route(r, { DB, PHOTOS }, ctx) {
           : ["contact", "order"].includes(kind)
             ? "sectors"
             : "products";
-      ok(await sql("SELECT 1 FROM " + table + " WHERE id=?", item).first());
+      ok(table === "sectors" && item === MAIN_SECTOR
+        ? await sql("SELECT 1 FROM settings WHERE alternative<>''").first()
+        : await sql("SELECT 1 FROM " + table + " WHERE id=?", item).first());
     } else
       ok(
         (kind === "source"
@@ -258,28 +292,27 @@ async function route(r, { DB, PHOTOS }, ctx) {
         lines.length <= 80 &&
         typeof sector === "string",
     );
-    const s = await sql(
-      "SELECT phone,active,name,message FROM sectors WHERE id=?",
-      sector,
-    ).first();
-    ok(s?.active && s.phone, "Setor indisponível ou sem WhatsApp.", 409);
-    const ids = lines.map((x) => x?.id);
+     const ids = lines.map((x) => x?.id);
     ok(
       ids.every((x) => typeof x === "string") &&
         new Set(ids).size === lines.length,
     );
-    const rows = await all(
-      "SELECT * FROM products WHERE visible=1 AND sector=? AND id IN (" +
-        ids.map(() => "?").join() +
-        ")",
-      sector,
-      ...ids,
-    );
+    const [categories, sectors, settings, rows] = (await DB.batch([
+      sql("SELECT id,name FROM categories"),
+      sql("SELECT id,phone,active,name,message FROM sectors"),
+      sql("SELECT alternative FROM settings"),
+      sql("SELECT * FROM products WHERE visible=1 AND id IN (" +
+        ids.map(() => "?").join() + ")", ...ids),
+    ])).map(x => x.results);
+    const routes = routing(categories, sectors, settings[0]);
+    const s = sector === MAIN_SECTOR ? routes.main : sectors.find(x => x.id === sector);
+    ok(usableSector(s), "Setor indisponível ou sem WhatsApp.", 409);
     let total = 0;
     const items = lines.map(({ id, qty, price, status }) => {
       const x = rows.find((v) => v.id === id);
       ok(
         x &&
+          routes.sectorFor(x)?.id === sector &&
           x.status !== "Esgotado" &&
           x.status === status &&
           (x.promo ?? x.price) === price,
@@ -290,7 +323,7 @@ async function route(r, { DB, PHOTOS }, ctx) {
       total += qty * price;
       return { name: x.name, qty, price, status };
     });
-    return json({ items, total, ...s });
+    return json({ items, total, phone: s.phone, active: s.active, name: s.name, message: s.message });
   }
   if (post && ["/api/login", "/api/password"].includes(p)) {
     const change = p === "/api/password";

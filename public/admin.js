@@ -27,7 +27,8 @@ const singular = {
   sectors: "setor",
 };
 let db, page, images, current;
-const name = (table, id) => find(db[table], id)?.name || "Removido";
+const name = (table, id) => table === "sectors" && id === "routing-main"
+  ? "Atendimento geral" : find(db[table], id)?.name || "Removido";
 const fields = (form) => Object.fromEntries(new FormData(form));
 const button = (label, key, id = "", style = "light") =>
   '<button type="button" class="btn ' +
@@ -390,7 +391,7 @@ function show() {
       : {
           products: "Cadastre e organize os produtos da sua loja.",
           categories: "Organize o catálogo por categorias.",
-          sectors: "Gerencie contatos e responsáveis pelo atendimento.",
+          sectors: "Gerencie os responsáveis. Use o mesmo nome da categoria no setor para encaminhar todos os seus produtos automaticamente.",
           service: "Configure um contato alternativo.",
           stats: "Acompanhe a atividade real da sua loja.",
           settings: "Personalize a mensagem de saudação.",
@@ -499,7 +500,7 @@ function show() {
     box.innerHTML =
       '<form id="config" class="panel">' +
       (service
-        ? "<h2>Contato alternativo geral</h2><p>Usado quando o setor não tem alternativa própria. O visitante escolhe se quer procurar ajuda. O site não monitora respostas.</p>" +
+        ? "<h2>WhatsApp principal da loja</h2><p>Recebe pedidos de categorias sem setor ativo com o mesmo nome e funciona como contato alternativo geral. O site não monitora respostas.</p>" +
           input(
             "WhatsApp com DDD, sem +55",
             "alternative",
@@ -616,7 +617,8 @@ function edit(x) {
         "number",
       ) +
       select("Categoria", "category", db.categories) +
-      select("Setor responsável", "sector", db.sectors) +
+      select("Setor vinculado ao produto", "sector", db.sectors) +
+      "<p>O setor ativo com o mesmo nome da categoria tem prioridade. Sem ele, o WhatsApp principal recebe o pedido.</p>" +
       select("Disponibilidade", "status", states) +
       input("Ícone sem foto", "emoji", p.emoji || "💐", 'maxlength="12"') +
       check("Visível", "visible", p.visible ?? true) +
