@@ -92,9 +92,11 @@ function routing(categories, sectors, settings) {
     phone: settings.alternative, alternative: "", message: "", description: "", hours: "",
   } : null;
   const byId = new Map(sectors.map(s => [s.id, s]));
+  // A persisted general-contact link is never a category-specific destination.
+  const specific = sectors.filter(s => s.id !== MAIN_SECTOR);
   const byCategory = new Map(categories.map(c => {
-    const exact = sectors.find(s => s.name === c.name);
-    const candidates = sectors.filter(s => routeName(s.name) === routeName(c.name));
+    const exact = specific.find(s => s.name === c.name);
+    const candidates = specific.filter(s => routeName(s.name) === routeName(c.name));
     return [c.id, exact || (candidates.length === 1 ? candidates[0] : null)];
   }));
   return {
@@ -186,7 +188,10 @@ async function route(r, { DB, PHOTOS }, ctx) {
     const routes = routing(categories, sectors, settings[0]);
     return {
       categories,
-      sectors: !admin && routes.main ? [...sectors, routes.main] : sectors,
+      sectors: !admin && routes.main
+        ? [...sectors.filter(s => s.id !== MAIN_SECTOR), routes.main]
+        : admin ? sectors.map(s => s.id === MAIN_SECTOR && routes.main
+          ? { ...s, phone: routes.main.phone, active: 1 } : s) : sectors,
       products: products.map((x) => ({
         ...x,
         sector: admin ? x.sector : routes.sectorFor(x)?.id || x.sector,
@@ -484,8 +489,44 @@ async function route(r, { DB, PHOTOS }, ctx) {
   ok(["categories", "products", "sectors"].includes(table));
   const id = b.id ? str(b.id, 40, true) : uuid();
   if (p === "/api/delete") {
-    await sql("DELETE FROM " + table + " WHERE id=?", id).run();
-    return json({});
+    if (table !== "sectors") {
+      await sql("DELETE FROM " + table + " WHERE id=?", id).run();
+      return json({});
+    }
+    ok(id !== MAIN_SECTOR, "O atendimento geral é gerenciado em Atendimento.", 409);
+    const [categories, sectors, settings, linked] = (await DB.batch([
+      sql("SELECT id,name FROM categories"),
+      sql("SELECT id,name,phone,active FROM sectors ORDER BY pos,name"),
+      sql("SELECT alternative FROM settings"),
+      sql("SELECT category,count(*) AS n FROM products WHERE sector=? GROUP BY category", id),
+    ])).map(x => x.results);
+    ok(sectors.some(s => s.id === id), "Setor não encontrado.", 404);
+    const remaining = sectors.filter(s => s.id !== id);
+    const routes = routing(categories, remaining, settings[0]);
+    const destinations = linked.map(({ category, n }) => {
+      const target = routes.sectorFor({ category, sector: id });
+      ok(usableSector(target), "Cadastre um setor ativo para cada categoria ou configure o WhatsApp principal em Atendimento antes de excluir.", 409);
+      return { category, n, id: target.id };
+    });
+    const statements = [];
+    // Only created on an explicitly confirmed deletion needing general routing.
+    // Its actual number always comes from settings, never from a copied phone.
+    if (destinations.some(x => x.id === MAIN_SECTOR) &&
+        !remaining.some(x => x.id === MAIN_SECTOR)) {
+      let name = "Atendimento geral (principal)", suffix = 2;
+      while (remaining.some(s => s.name === name)) name = "Atendimento geral (principal " + suffix++ + ")";
+      statements.push(sql(
+        "INSERT INTO sectors(id,name,pos,description,phone,owner,hours,active,message,alternative) SELECT ?,?,coalesce(max(pos),-1)+1,'','','','',0,'','' FROM sectors",
+        MAIN_SECTOR, name,
+      ));
+    }
+    for (const target of destinations) {
+      statements.push(sql("UPDATE products SET sector=? WHERE sector=? AND category=?", target.id, id, target.category));
+    }
+    // D1 batch is atomic: if any transfer or the deletion fails, all are rolled back.
+    statements.push(sql("DELETE FROM sectors WHERE id=?", id));
+    await DB.batch(statements);
+    return json({ reassigned: destinations.reduce((sum, x) => sum + x.n, 0) });
   }
   if (p === "/api/sort") {
     ok(table !== "products" && [1, -1].includes(b.dir));
@@ -502,6 +543,7 @@ async function route(r, { DB, PHOTOS }, ctx) {
     return json({});
   }
   ok(p === "/api/save", "Não encontrado", 404);
+  ok(table !== "sectors" || id !== MAIN_SECTOR, "Altere o WhatsApp principal em Atendimento.", 409);
   const fields = { name: str(b.name, 90, true) };
   if (table !== "products" && !b.id)
     fields.pos = await sql(

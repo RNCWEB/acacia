@@ -9,7 +9,7 @@ A página pública conserva as cores, o texto de abertura e o catálogo do proje
 1. Entre em **Segurança** e altere a senha inicial. Há uma conta administrativa. A troca encerra todas as sessões.
 2. Em **Setores**, confirme os dois telefones provisórios e os responsáveis com a proprietária. Cadastre DDD e número brasileiro, sem o código do país. Cestas e presentes e Administrativo e financeiro começam sem telefone. Não divulgue campanhas antes de validar destinatários, estoque, preços e fotos.
 3. Em **Atendimento**, configure o WhatsApp principal. Em **Setores**, crie um setor com o mesmo nome da categoria e informe o responsável. Esse setor ativo tem prioridade sobre os vínculos individuais dos produtos: sem ele, o WhatsApp principal recebe pedidos e dúvidas. Sem WhatsApp principal configurado, os produtos de categorias sem setor correspondente mantêm o vínculo antigo. Alternativas específicas continuam disponíveis para ajuda manual.
-4. Organize **Categorias** e **Setores** pelas setas. Antes de excluir, reatribua os produtos vinculados. **Produtos** permite destacar, ocultar, definir promoções e anexar até seis fotos. A primeira é a capa. Consulte **Visão geral** para localizar setores sem atendimento.
+4. Organize **Categorias** e **Setores** pelas setas. Categorias com produtos vinculados não podem ser excluídas até a reatribuição manual. Ao confirmar a exclusão de um setor, os produtos vinculados são transferidos automaticamente para o setor ativo da categoria ou para o WhatsApp principal, sem excluir produtos. Se necessário, o sistema cria apenas nesse momento um setor de vínculo Atendimento geral (principal), gerenciado por Atendimento. Sem destino válido, a exclusão é bloqueada. As alterações são atômicas; não há migração de cadastros na publicação. **Produtos** permite destacar, ocultar, definir promoções e anexar até seis fotos. A primeira é a capa. Consulte **Visão geral** para localizar setores sem atendimento.
 5. Use **Copiar link** para campanhas. Exemplos de endereços válidos na carga inicial são [buquê](https://acacia-demo.rncwebb.workers.dev/?utm_source=instagram#produto/1) e [plantas](https://acacia-demo.rncwebb.workers.dev/?utm_source=whatsapp#categoria/plantas). Use utm_source antes do fragmento, por exemplo instagram, google, whatsapp ou anuncio.
 6. Em **Configurações**, revise a saudação e copie para WhatsApp Business → Ferramentas comerciais → Mensagem de saudação somente com autorização da proprietária. O site não configura o aplicativo.
 
@@ -39,6 +39,7 @@ Em outro terminal, execute os testes com navegadores instalados. Defina CHROME e
 ```sh
 npm test
 node tests/routing.js
+node tests/sector-delete.js
 npx playwright install chromium firefox webkit
 CHROME=/caminho/do/chrome EDGE=/caminho/do/msedge npm run test:browser
 ```

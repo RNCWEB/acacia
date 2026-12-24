@@ -572,8 +572,10 @@ function rows() {
             ? ""
             : (i ? button("↑ Subir", "up", x.id) : "") +
               (i < list.length - 1 ? button("↓ Descer", "down", x.id) : "")) +
-          button("Editar", "edit", x.id) +
-          button("Excluir", "delete", x.id, "line") +
+          (page === "sectors" && x.id === "routing-main"
+            ? '<a class="btn light" href="#service">Configurar atendimento</a>'
+            : button("Editar", "edit", x.id) +
+              button("Excluir", "delete", x.id, "line")) +
           "</div></div>",
       )
       .join("") || "<p>Nenhum registro encontrado.</p>";
@@ -775,9 +777,18 @@ document.addEventListener("click", async (e) => {
       images.splice(+d.remove, 1);
       gallery();
     }
-    if (d.delete && confirm("Excluir " + name(page, d.delete) + "?")) {
-      await api("delete", { table: page, id: d.delete });
-      await load();
+    if (d.delete) {
+      const isSector = page === "sectors";
+      const linked = isSector ? db.products.filter(p => p.sector === d.delete).length : 0;
+      const message = "Excluir " + name(page, d.delete) + "?" +
+        (isSector ? "\n\nNenhum produto será excluído. " +
+          (linked ? linked + " produto(s) serão transferidos para o responsável da categoria ou para o atendimento principal. " : "") +
+          "Categorias, fotos, preços e demais dados serão preservados." : "");
+      if (confirm(message)) {
+        const result = await api("delete", { table: page, id: d.delete });
+        await load();
+        if (isSector) warn("Setor excluído. " + (result.reassigned || 0) + " produto(s) transferidos; nenhum produto excluído.");
+      }
     }
     if (d.up || d.down) {
       await api("sort", {
